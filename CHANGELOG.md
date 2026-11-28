@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Data acquisition left the public repo (BREAKING)**: `npm run fetch-http`, `npm run db:seed`, `npm run generate-data`, `npm run test:db-init`, `scripts/browser-export-build.js` and the `./uesp-data` subpath were removed. `vendor/uesp-data/uesp-game-data.json` is now committed as an **artifact** — the public package never contacts UESP. `loadInitData()` moved to `src/lib/eso-engine/game-data.ts` (internal to the engine; not exported from the package entry). The `_meta` contract (source, patch, payload sizes) is unchanged.
 - Bug reports no longer ask for the removed DevTools exporter — a minimal `BuildInput` reproduces an issue just as well.
 
+## [0.9.0] — 2026-11-28
+
+### Changed
+- **BREAKING:** remove the in-repo UESP data-acquisition pipeline (#99) (8a8768b)
+
+### Fixed
+- **cp:** mirror name-keyed CP entries so Bulwark applies (#94) (7cfcee7)
+
 ## [0.8.0] — 2026-11-26
 
 ESO update 51 support, previously validated as the `0.8.0-canary.1` pre-release.
@@ -129,6 +137,7 @@ ESO update 51 support, previously validated as the `0.8.0-canary.1` pre-release.
 - Golden build-fixture test suite (`build-fixtures.test.ts`)
 - Zero runtime dependencies
 
+[0.9.0]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.5.0...v0.6.0
