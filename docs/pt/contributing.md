@@ -65,6 +65,8 @@ Depois:
 
 Para depurar uma build única, `npm run test:build <caminho-do-build.json>` imprime os stats do wrapper para uma build no formato do fixture (`BuildInput` + `expectedStats`).
 
+> Fixtures podem travar a versão de regras da UESP com que foram capturadas em `_meta.rulesVersion` (ex.: `"51"`). Quando ela difere do `vendor/uesp-data/uesp-game-data.json`, a suíte falha com aviso de staleness — regenere o game data ou recapture o build.
+
 ## Pull requests
 
 - Uma feature ou fix por PR
