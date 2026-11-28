@@ -5,7 +5,11 @@
  *
  * Usage:
  *   node scripts/prepare-release.mjs [auto|vX.Y.Z|X.Y.Z] [--dry-run]
- *   - auto (default): bump from conventional commits (feat! → major, feat → minor, fix/perf → patch)
+ *   - auto (default): bump from conventional commits (feat! → major, feat → minor,
+ *     fix/perf → patch). While the package is 0.x, breaking (feat!) bumps the minor
+ *     component (0.8.0 → 0.9.0) — the SemVer pre-1.0 convention — instead of 1.0.0.
+ *     `auto` refuses to run from a prerelease (e.g. 0.8.0-rc.1); pass the explicit
+ *     version then, otherwise the channel suffix would be dropped silently.
  *   - explicit version: use that version, skip bump calculation
  *   - --dry-run: print what would change, do not write files
  *
@@ -164,7 +168,11 @@ function classifyCommit(c) {
   return { type, breaking, section, include, bump, userFacing, skip: false, reason: null };
 }
 
-function determineBump(commits) {
+// While the major version is 0 the public API is explicitly unstable (SemVer
+// pre-1.0 convention), so a breaking change bumps the minor component
+// (0.8.0 → 0.9.0) instead of jumping straight to 1.0.0. At 1.x and above,
+// breaking → major as usual.
+export function determineBump(commits, currentVersion) {
   let hasMajor = false;
   let hasMinor = false;
   let hasPatch = false;
@@ -175,7 +183,7 @@ function determineBump(commits) {
     else if (cls.bump === 'minor') hasMinor = true;
     else if (cls.bump === 'patch') hasPatch = true;
   }
-  if (hasMajor) return 'major';
+  if (hasMajor) return currentVersion.major === 0 ? 'minor' : 'major';
   if (hasMinor) return 'minor';
   if (hasPatch) return 'patch';
   return 'patch';
@@ -310,10 +318,19 @@ function main() {
   const currentVersion = parseVersion(currentPkg.version);
   console.log(`Current package.json version: ${currentVersion.raw}`);
 
+  // A prerelease line (0.8.0-rc.N / -canary.N) is promoted with an explicit
+  // version; auto-bumping would silently leave the channel (bumpVersion always
+  // returns X.Y.Z without the suffix).
+  if (wantAuto && currentVersion.prerelease) {
+    throw new Error(
+      `auto bump from prerelease ${currentVersion.raw} is not supported — pass an explicit version`,
+    );
+  }
+
   let nextVersion;
   let bump;
   if (wantAuto) {
-    bump = determineBump(commits);
+    bump = determineBump(commits, currentVersion);
     nextVersion = bumpVersion(currentVersion, bump);
     console.log(`Auto bump: ${bump} → ${nextVersion}`);
   } else {
