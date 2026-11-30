@@ -7,9 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Self-sufficient package**: the npm tarball now ships `vendor/uesp-data/uesp-game-data.json` (~11 MB raw, ~0.65 MB gzip) and exposes it at the `./vendor/uesp-data/uesp-game-data.json` subpath, so consumers no longer copy the file out of the repository.
+- **`loadInitData()` is public**: exported from the package entry; it reads the bundled artifact.
+- **`initData` is optional in `initEsoEngineFromData()`**: with no arguments it loads the bundled game data; pass `initData` to use a pinned or patched artifact.
+- The ESM/CJS package smoke test now proves self-sufficiency: it initializes from the installed tarball with zero arguments and asserts 204 computed stats plus a golden build.
+
 ### Removed
 
-- **Data acquisition left the public repo (BREAKING)**: `npm run fetch-http`, `npm run db:seed`, `npm run generate-data`, `npm run test:db-init`, `scripts/browser-export-build.js` and the `./uesp-data` subpath were removed. `vendor/uesp-data/uesp-game-data.json` is now committed as an **artifact** — the public package never contacts UESP. `loadInitData()` moved to `src/lib/eso-engine/game-data.ts` (internal to the engine; not exported from the package entry). The `_meta` contract (source, patch, payload sizes) is unchanged.
+- **Data acquisition left the public repo (BREAKING)**: `npm run fetch-http`, `npm run db:seed`, `npm run generate-data`, `npm run test:db-init`, `scripts/browser-export-build.js` and the `./uesp-data` subpath were removed. `vendor/uesp-data/uesp-game-data.json` is now committed as an **artifact** — the public package never contacts UESP. `loadInitData()` moved to `src/lib/eso-engine/game-data.ts` (re-exported from the package entry). The `_meta` contract (source, patch, payload sizes) is unchanged.
 - Bug reports no longer ask for the removed DevTools exporter — a minimal `BuildInput` reproduces an issue just as well.
 
 ## [0.9.0] — 2026-11-28
