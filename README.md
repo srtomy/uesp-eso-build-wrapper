@@ -36,7 +36,7 @@ You inject the inputs, UESP's own code computes every stat, you read back one ty
 
 - **Reference accuracy** — same `esoEditBuild.js` engine that powers [esobuilds.uesp.net](https://esobuilds.uesp.net), kept up to date by UESP every patch.
 - **No formula reimplementation** — the wrapper contains zero ESO math. When a stat looks wrong after a patch, the fix is always in the game *data* fed to the engine, never in wrapper code. That is what keeps it correct across patches.
-- **Local and synchronous** — `calculateBuild()` performs no network requests. The engine runs in-process; game data and items are supplied by your application (file, database, generated data).
+- **Local and synchronous** — `calculateBuild()` performs no network requests. The engine runs in-process; the game data ships with the package and items are supplied by your application.
 - **Accepts item payloads directly** — gear objects in the `UespItemApiData` shape plug straight into `BuildInput.items`.
 - **TypeScript-native** — typed inputs/outputs, TSDoc-documented [API Reference](https://srtomy.github.io/uesp-eso-build-wrapper/api/), plus runtime catalog functions (`listAvailableBuffs`, `listRacialPassives`, …) to discover valid names.
 
@@ -57,18 +57,12 @@ npm install uesp-eso-build-wrapper
 
 ## Quick Start
 
-Game data is not bundled in the npm package — you supply it via `initEsoEngineFromData` (see [Getting Started](https://srtomy.github.io/uesp-eso-build-wrapper/getting-started)).
+Game data ships with the package — no extra files to copy.
 
 ```ts
-import fs from 'fs';
 import { initEsoEngineFromData, calculateBuild } from 'uesp-eso-build-wrapper';
-import type { UespInitData } from 'uesp-eso-build-wrapper';
 
-const initData = JSON.parse(
-  fs.readFileSync('uesp-game-data.json', 'utf-8'),
-) as UespInitData;
-
-initEsoEngineFromData({ initData }); // once per process
+initEsoEngineFromData(); // once per process — uses the bundled game data
 
 const stats = calculateBuild({
   character: {
@@ -85,9 +79,17 @@ console.log(stats.SpellDamage);  // 1000
 console.log(stats.setToggles);   // [] — set toggles that apply to this build
 ```
 
+To pin or patch the data, pass your own artifact instead — `loadInitData()` returns the bundled JSON (handy to inspect its `_meta` first), or provide a parsed `UespInitData` from anywhere:
+
+```ts
+import { initEsoEngineFromData, loadInitData } from 'uesp-eso-build-wrapper';
+
+initEsoEngineFromData({ initData: loadInitData() });
+```
+
 ## How it works
 
-1. `initEsoEngineFromData({ initData })` prepares browser-like globals, seeds the engine with your game data, and executes the vendored UESP scripts via `vm.runInThisContext` — once per process.
+1. `initEsoEngineFromData()` prepares browser-like globals, seeds the engine with the game data (bundled by default, or the `initData` you pass), and executes the vendored UESP scripts via `vm.runInThisContext` — once per process.
 2. `calculateBuild(input)` writes your build into the engine state, runs the engine's own `UpdateEsoComputedStatsList_Real()`, and reads results from `g_EsoComputedStats` into a typed `CalculatedBuild` object (`ComputedStats` plus `setToggles`).
 
 Details: [Architecture](https://srtomy.github.io/uesp-eso-build-wrapper/architecture) · [Getting Started](https://srtomy.github.io/uesp-eso-build-wrapper/getting-started) · [Reading the Output](https://srtomy.github.io/uesp-eso-build-wrapper/output).
