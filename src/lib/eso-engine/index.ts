@@ -9,11 +9,9 @@
  * QUICK START:
  * ```ts
  * import { initEsoEngineFromData, calculateBuild } from 'uesp-eso-build-wrapper';
- * import { readFileSync } from 'node:fs';
  *
- * // Copy vendor/uesp-data/uesp-game-data.json from the repository and load it
- * const data = JSON.parse(readFileSync('./uesp-game-data.json', 'utf-8'));
- * initEsoEngineFromData({ initData: data });
+ * // The game data ships with the package — no setup needed
+ * initEsoEngineFromData();
  *
  * const stats = calculateBuild({
  *   character: {
@@ -42,7 +40,8 @@
 import * as path from 'path';
 import { setupNodeEnvironment } from './env-setup.js';
 import { loadUespEngine, resetEngineLoader } from './loader.js';
-import { calculateBuild } from './calculator.js';
+import { calculateBuild, cacheStatObjects } from './calculator.js';
+import { loadInitData } from './game-data.js';
 import type { UespInitData } from './types.js';
 
 export type {
@@ -94,45 +93,55 @@ export type {
   BuildDebugCpNode,
   BuildDebugStatSource,
 } from './debug.js';
-import { cacheStatObjects } from './calculator.js';
+export { loadInitData };
 
 let initialized = false;
 
 /** Options for {@link initEsoEngineFromData}. */
 export interface EsoEngineFromDataOptions {
-  /** Parsed UESP game data (formulas, buffs, CP rules, skills...). */
-  initData: UespInitData;
+  /**
+   * Parsed UESP game data (formulas, buffs, CP rules, skills...).
+   * When omitted, the bundled artifact is loaded via {@link loadInitData}.
+   */
+  initData?: UespInitData;
 }
 
 /**
- * Initializes the UESP math engine from a pre-parsed `UespInitData` object.
+ * Initializes the UESP math engine.
  *
  * **Must be called once** before `calculateBuild()` or `debugBuild()`.
  * Subsequent calls are no-ops — the engine loads exactly once per process.
  *
- * Use this when the game data comes from a file, database or external source
- * instead of the package's vendored JSON. The vendor scripts path is resolved
- * internally from the package installation.
+ * With no arguments it uses the game data that ships with the package
+ * (`vendor/uesp-data/uesp-game-data.json`, loaded via {@link loadInitData}).
+ * Pass `initData` to initialize from your own artifact instead — a pinned or
+ * patched version, or data from a database.
  *
- * @param options - {@link EsoEngineFromDataOptions} with the parsed game data.
- * @throws If the vendor UESP scripts cannot be read from the package.
+ * @param options - Optional {@link EsoEngineFromDataOptions}. Omit it to use the bundled game data.
+ * @throws If the vendor UESP scripts or the bundled game-data artifact cannot be read from the package.
  *
  * @example
  * ```ts
- * import fs from 'fs';
  * import { initEsoEngineFromData } from 'uesp-eso-build-wrapper';
- * import type { UespInitData } from 'uesp-eso-build-wrapper';
  *
- * const initData = JSON.parse(fs.readFileSync('uesp-game-data.json', 'utf-8')) as UespInitData;
- * initEsoEngineFromData({ initData });
+ * initEsoEngineFromData(); // bundled game data
+ * ```
+ *
+ * @example
+ * ```ts
+ * import { initEsoEngineFromData, loadInitData } from 'uesp-eso-build-wrapper';
+ *
+ * // Explicit: pass the bundled artifact yourself (e.g. to inspect `_meta`)
+ * initEsoEngineFromData({ initData: loadInitData() });
  * ```
  */
-export function initEsoEngineFromData({ initData }: EsoEngineFromDataOptions): void {
+export function initEsoEngineFromData({ initData }: EsoEngineFromDataOptions = {}): void {
   if (initialized) return;
+  const resolvedInitData = initData ?? loadInitData();
   const pkgRoot = path.resolve(import.meta.dirname, '../../..');
   const resourcesPath = path.join(pkgRoot, 'vendor/uesp-esochardata/resources');
   setupNodeEnvironment();
-  loadUespEngine(resourcesPath, initData);
+  loadUespEngine(resourcesPath, resolvedInitData);
   cacheStatObjects();
   initialized = true;
 }
