@@ -1,76 +1,77 @@
-# Registro de decisões — uesp-eso-build-wrapper
+# Decision registry — uesp-eso-build-wrapper
 
-Decisões travadas do wrapper, no formato do `reviewd` (DESIGN.md, Contrato
-"Registro de decisões"). Mudar uma decisão `settled` exige atualizar este
-arquivo na mesma PR — contornar sem tocar o registro é finding crítico.
+Settled decisions for the wrapper, in the `reviewd` format (DESIGN.md, "Decision
+registry" contract). Changing a `settled` decision requires updating this file in
+the same PR — working around the registry is a critical finding.
 
-Registro inicial (card 3), extraído da documentação existente; cada entrada
-cita a origem.
+Initial registry, extracted from the existing documentation; each entry cites its
+origin.
 
 ---
 
-## D1 — Zero reimplementação de fórmula ESO
+## D1 — Zero ESO formula reimplementation
 
-- **Decisão:** o wrapper não contém matemática de ESO. Ele executa o engine
-  UESP vendorado in-process; quando uma stat não bate após um patch, o conserto
-  é no dado de jogo entregue ao engine, nunca em código do wrapper.
-- **Alternativas descartadas:** reimplementar as fórmulas em TypeScript — deriva
-  da referência a cada patch e deixa de ser "same engine as UESP".
-- **Origem:** README.md ("No formula reimplementation") + docs/architecture.md
+- **Decision:** the wrapper contains no ESO math. It runs the vendored UESP
+  engine in-process; when a stat is off after a patch, the fix goes into the game
+  data fed to the engine, never into wrapper code.
+- **Discarded alternatives:** reimplementing the formulas in TypeScript — drifts
+  from the reference every patch and loses the "same engine as UESP" property.
+- **Origin:** README.md ("No formula reimplementation") + docs/architecture.md
 - **Status:** settled
-- **Data:** 2026-11-30
+- **Date:** 2026-11-30
 
-## D2 — Dado de jogo é artefato versionado; o repo nunca busca na UESP
+## D2 — Game data is a versioned artifact; the repo never queries UESP
 
-- **Decisão:** `vendor/uesp-data/uesp-game-data.json` é commitado e o `_meta`
-  registra patch e origem. A regeneração sai de dumps SQL da UESP, fora do
-  build/runtime; `calculateBuild()` não faz rede.
-- **Alternativas descartadas:** buscar da API/SQL da UESP em runtime — quebra
-  uso offline, determinismo do build e o contrato síncrono.
-- **Origem:** docs/architecture.md (Vendor data)
+- **Decision:** `vendor/uesp-data/uesp-game-data.json` is committed and `_meta`
+  records the patch and provenance. Regeneration comes from UESP SQL dumps,
+  outside build/runtime; `calculateBuild()` performs no network access.
+- **Discarded alternatives:** querying the UESP API/SQL at runtime — breaks
+  offline use, build determinism and the synchronous contract.
+- **Origin:** docs/architecture.md (Vendor data)
 - **Status:** settled
-- **Data:** 2026-11-30
+- **Date:** 2026-11-30
 
-## D3 — Golden values travados nas fórmulas vendoradas
+## D3 — Golden values locked to the vendored formulas
 
-- **Decisão:** os testes travam valores golden do engine vendorado. Mudança
-  intencional do upstream exige atualizar as expectativas na mesma PR, com
-  vistoria; mudar o esperado para "ficar verde" é adulterar a prova.
-- **Alternativas descartadas:** asserções frouxas (`toBeGreaterThan(0)`) — passam
-  mesmo com fórmula errada.
-- **Origem:** docs/architecture.md (pós-patch: "run the tests") + AGENTS.md
+- **Decision:** tests lock golden values from the vendored engine. An intentional
+  upstream change requires updating the expectations in the same PR, with review;
+  changing the expected value just to "go green" is tampering with the proof.
+- **Discarded alternatives:** loose assertions (`toBeGreaterThan(0)`) — they pass
+  even when the formula is wrong.
+- **Origin:** docs/architecture.md (post-patch: "run the tests") + AGENTS.md
 - **Status:** settled
-- **Data:** 2026-11-30
+- **Date:** 2026-11-30
 
-## D4 — Engine roda via `vm.runInThisContext`, com DOM mockado
+## D4 — The engine runs via `vm.runInThisContext`, with a mocked DOM
 
-- **Decisão:** o engine vendorado é carregado por `vm.runInThisContext` (não
-  `require()`), com `env-setup.ts` provendo o DOM/jQuery mínimo. Entradas vão
-  para o DOM mockado; itens são injetados direto em `g_EsoBuildItemData`.
-- **Alternativas descartadas:** importar o engine como módulo — ele assume
-  `window`, jQuery e DOM de browser.
-- **Origem:** AGENTS.md ("How it works") + docs/architecture.md
+- **Decision:** the vendored engine is loaded through `vm.runInThisContext` (not
+  `require()`), with `env-setup.ts` providing the minimal DOM/jQuery surface.
+  Inputs go into the mocked DOM; items are injected straight into
+  `g_EsoBuildItemData`.
+- **Discarded alternatives:** importing the engine as a module — it assumes
+  `window`, jQuery and a browser DOM.
+- **Origin:** AGENTS.md ("How it works") + docs/architecture.md
 - **Status:** settled
-- **Data:** 2026-11-30
+- **Date:** 2026-11-30
 
-## D5 — `input-stats.ts` é a fonte única das listas `STATS_*`
+## D5 — `input-stats.ts` is the single source for the `STATS_*` lists
 
-- **Decisão:** `STATS_UNIQUE_LIST`, `STATS_BASE_LIST` e `STATS_TYPE_LIST` moram
-  em `input-stats.ts` e são atualizadas ali quando o PHP upstream mudar entre
-  patches. `buildInputStats` é interno ao loader, não é reexportado.
-- **Alternativas descartadas:** manter cópias no loader — divergência silenciosa
-  entre o que o engine recebe e o que o pacote declara.
-- **Origem:** AGENTS.md ("How it works", item 5)
+- **Decision:** `STATS_UNIQUE_LIST`, `STATS_BASE_LIST` and `STATS_TYPE_LIST` live
+  in `input-stats.ts` and are updated there when the upstream PHP changes between
+  patches. `buildInputStats` is internal to the loader and is not re-exported.
+- **Discarded alternatives:** keeping copies in the loader — silent divergence
+  between what the engine receives and what the package declares.
+- **Origin:** AGENTS.md ("How it works", item 5)
 - **Status:** settled
-- **Data:** 2026-11-30
+- **Date:** 2026-11-30
 
-## D6 — Fator ×0.5 de arma de uma mão incide no encantamento, não no poder
+## D6 — The ×0.5 one-hand weapon factor applies to the enchant, not the power
 
-- **Decisão:** o `enchantFactor *= 0.5` para `weaponType` 1/2/3/11 vale para o
-  encantamento da arma. O `weaponPower` de uma arma de uma mão entra integral em
+- **Decision:** `enchantFactor *= 0.5` for `weaponType` 1/2/3/11 applies to the
+  weapon enchant. The `weaponPower` of a one-handed weapon counts in full toward
   `WeaponDamage`.
-- **Alternativas descartadas:** aplicar o fator ao poder da arma — subestima o
-  dano de builds com uma arma de uma mão.
-- **Origem:** tests/one-hand-enchant-factor.test.ts (card #124)
+- **Discarded alternatives:** applying the factor to the weapon power —
+  underestimates the damage of one-handed builds.
+- **Origin:** tests/one-hand-enchant-factor.test.ts
 - **Status:** settled
-- **Data:** 2026-11-30
+- **Date:** 2026-11-30
