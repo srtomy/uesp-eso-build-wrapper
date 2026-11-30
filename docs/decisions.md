@@ -75,3 +75,36 @@ origin.
 - **Origin:** tests/one-hand-enchant-factor.test.ts
 - **Status:** settled
 - **Date:** 2026-11-30
+
+## D7 — The npm package is self-sufficient (game data bundled)
+
+- **Decision:** the npm tarball ships `vendor/uesp-data/uesp-game-data.json` and
+  exposes it at the `./vendor/uesp-data/uesp-game-data.json` subpath. The public
+  entry exports `loadInitData()`, and `initEsoEngineFromData()` with no arguments
+  loads the bundled artifact. Passing `initData` stays supported for pinned or
+  patched data. D2 is unchanged: the artifact stays committed and versioned with
+  its `_meta`; only the distribution changes — regeneration still happens outside
+  the public repo (see D8).
+- **Discarded alternatives:** requiring consumers to copy the JSON out of the
+  repository — `initEsoEngineFromData()` cannot run without the data, so the
+  package would ship broken by default; fetching from UESP at runtime — breaks
+  the synchronous/offline contract (D2).
+- **Accepted cost:** ~11 MB raw / ~0.65 MB gzip per install.
+- **Origin:** maintainer-approved self-sufficiency change; locked by
+  `tests/api-contract.test.ts`, `tests/init-engine-with.test.ts` and
+  `scripts/test-esm-import.mjs`.
+- **Status:** settled
+- **Date:** 2026-11-30
+
+## D8 — Regeneration of the bundled artifact lives outside the public repo
+
+- **Status:** open
+- **Origin:** registry review of the self-sufficient-package change (D7)
+- **Context:** D7 ships the committed `uesp-game-data.json` in every install, but
+  the refresh procedure still pointed at `npm run db:seed` / `generate-data` /
+  `test:db-init`, which were removed with the data-acquisition pipeline in 0.9.0.
+  D2 says regeneration comes from UESP SQL dumps "outside build/runtime" without
+  naming the executor. Open question: where the canonical pipeline lives and who
+  runs it before a patch bump. Until this is settled, `docs/reference.md` states
+  that the artifact is refreshed outside the public repo and committed here as an
+  artifact.
