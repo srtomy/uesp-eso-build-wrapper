@@ -1,0 +1,30 @@
+// Manifest do reviewd para o wrapper (repo piloto). Schema em reviewd/DESIGN.md.
+{
+  "repo": "uesp-eso-build-wrapper",
+  "path": "/home/tarcisio/Projetos/particular/uesp-eso-build-wrapper",
+  "remote": "srtomy/uesp-eso-build-wrapper",
+  "driver": "opencode",
+  "model": "", // vazio = default do agent
+  "agents": [
+    "architecture-reviewer",
+    "business-rule-reviewer",
+    "registry-reviewer",
+    "evidence-reviewer",
+    "intent-reviewer"
+  ],
+  "knowledge": {
+    "decisions": "docs/decisions.md",
+    "map": "docs/architecture.md",
+    "pipelines": "AGENTS.md", // seção "How it works"; symlink para o vault
+    "research": "docs/research/uesp/INDEX.md"
+  },
+  "checks": [], // card 5
+  "review": {
+    "include": ["src/**", "tests/**"],
+    "exclude": ["vendor/**"]
+  },
+  "sinks": {
+    "trello": false,
+    "github": false
+  }
+}

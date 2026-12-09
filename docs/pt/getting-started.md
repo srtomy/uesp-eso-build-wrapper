@@ -16,31 +16,29 @@ npm install uesp-eso-build-wrapper
 
 ## Dados do jogo
 
-Os dados do jogo (`UespInitData`) **não vêm no pacote npm** — a biblioteca embala apenas os scripts do motor. Você fornece os dados na inicialização.
+Os dados do jogo (`UespInitData`) **vêm junto com o pacote** — o tarball carrega o `vendor/uesp-data/uesp-game-data.json`, o mesmo artefato commitado no repositório e atualizado a cada patch de ESO. O campo `_meta` registra de qual patch foi gerado — fixe ou atualize deliberadamente para que seus números correspondam a uma versão conhecida do jogo.
 
-A fonte canônica é o [`vendor/uesp-data/uesp-game-data.json`](https://github.com/srtomy/uesp-eso-build-wrapper/blob/main/vendor/uesp-data/uesp-game-data.json), commitado no repositório e atualizado a cada patch de ESO. O campo `_meta` registra de qual patch foi gerado — atualize ou fixe sua cópia deliberadamente para que seus números correspondam a uma versão conhecida do jogo.
-
-Formas de obter:
-
-1. **Copiar do repositório** — baixe o `uesp-game-data.json` do repositório acima e carregue com `fs.readFileSync`.
-
-O wrapper não traz pipeline de aquisição de dados: o artefato é commitado no repo e o pacote público nunca busca da UESP.
+O wrapper não traz pipeline de aquisição de dados: o artefato é commitado no repo, embarcado no pacote e nunca é buscado da UESP em runtime.
 
 ## Inicialize o motor
 
-Chame `initEsoEngineFromData()` **uma vez por processo**, antes de qualquer cálculo. Chamadas seguintes são no-op.
+Chame `initEsoEngineFromData()` **uma vez por processo**, antes de qualquer cálculo. Sem argumentos, ele carrega os dados embarcados. Chamadas seguintes são no-op.
 
 ```ts
-import fs from 'fs';
 import { initEsoEngineFromData } from 'uesp-eso-build-wrapper';
-import type { UespInitData } from 'uesp-eso-build-wrapper';
 
-const initData = JSON.parse(
-  fs.readFileSync('uesp-game-data.json', 'utf-8'),
-) as UespInitData;
-
-initEsoEngineFromData({ initData });
+initEsoEngineFromData(); // dados do jogo embarcados
 ```
+
+Para usar um artefato fixado ou patcheado, passe `initData` — `loadInitData()` devolve o JSON embarcado (útil para conferir o `_meta` antes), ou forneça um `UespInitData` já parseado:
+
+```ts
+import { initEsoEngineFromData, loadInitData } from 'uesp-eso-build-wrapper';
+
+initEsoEngineFromData({ initData: loadInitData() });
+```
+
+O artefato cru também é exportado no subpath `./vendor/uesp-data/uesp-game-data.json` — `require('uesp-eso-build-wrapper/vendor/uesp-data/uesp-game-data.json')` em CJS, ou `import … with { type: 'json' }` em ESM.
 
 ## Seu primeiro cálculo
 

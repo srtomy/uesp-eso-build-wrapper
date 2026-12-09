@@ -56,3 +56,6 @@ docs/decisions.md
 # local SQLite scratch DB (this repo never creates it — no data pipeline here)
 local.db
 *.db
+
+# vereditos locais do reviewd
+.reviewd/

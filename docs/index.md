@@ -46,7 +46,7 @@ Not a fit:
 
 ## How it works, in one paragraph
 
-On `initEsoEngineFromData()`, the wrapper loads the vendored UESP scripts into Node's global scope, seeds them with game data you provide (formulas, buffs, CP rules, skills), and stubs the minimal DOM surface the engine expects. On each `calculateBuild()`, it writes your inputs into the engine's state, runs the engine's own `UpdateEsoComputedStatsList_Real()`, and reads the results out of `g_EsoComputedStats` into a typed `ComputedStats` object.
+On `initEsoEngineFromData()`, the wrapper loads the vendored UESP scripts into Node's global scope, seeds them with the game data (bundled by default, or the `initData` you pass: formulas, buffs, CP rules, skills), and stubs the minimal DOM surface the engine expects. On each `calculateBuild()`, it writes your inputs into the engine's state, runs the engine's own `UpdateEsoComputedStatsList_Real()`, and reads the results out of `g_EsoComputedStats` into a typed `ComputedStats` object.
 
 ## Next steps
 

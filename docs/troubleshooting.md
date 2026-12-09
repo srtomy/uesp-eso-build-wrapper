@@ -9,8 +9,8 @@ title: Troubleshooting
 `calculateBuild()` was called before `initEsoEngineFromData()`, or the init call failed silently.
 
 ```ts
-// once, before ANY calculation
-initEsoEngineFromData({ initData });
+// once, before ANY calculation — uses the bundled game data
+initEsoEngineFromData();
 ```
 
 The init is a singleton — calling it again is a no-op, so it is safe to call at every request boundary if you want.
