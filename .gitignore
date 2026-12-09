@@ -48,6 +48,11 @@ AGENTS.md
 docs/reference.md
 docs/research
 
+# reviewd local state and vault symlinks (manifest + decision registry live in the md-vault)
+.reviewd/
+.reviewd.jsonc
+docs/decisions.md
+
 # local SQLite scratch DB (this repo never creates it — no data pipeline here)
 local.db
 *.db
