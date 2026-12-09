@@ -48,11 +48,18 @@ AGENTS.md
 docs/reference.md
 docs/research
 
-# reviewd local state and vault symlinks (manifest + decision registry live in the md-vault)
+# reviewd local state and vault symlinks (manifest, decision registry and
+# check docs live in the md-vault; lefthook.yml is local-only — it calls a
+# local reviewd binary that outside contributors don't have)
 .reviewd/
 .reviewd.jsonc
 docs/decisions.md
+docs/checks
+lefthook.yml
 
 # local SQLite scratch DB (this repo never creates it — no data pipeline here)
 local.db
 *.db
+
+# adicionado por install.sh
+docs/checks
