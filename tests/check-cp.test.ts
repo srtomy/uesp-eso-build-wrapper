@@ -7,7 +7,7 @@
  */
 
 import { beforeAll, describe, expect, it } from 'vitest';
-import { initEsoEngineFromData } from '../src/lib/eso-engine';
+import { calculateBuild, initEsoEngineFromData } from '../src/lib/eso-engine';
 import { loadInitData } from '../src/lib/eso-engine/game-data';
 
 beforeAll(() => {
@@ -97,5 +97,72 @@ describe('CP rules — structure loaded by the engine', () => {
   it('g_EsoCpData starts empty (populated only during calculateBuild)', () => {
     const cpData = (global as any).g_EsoCpData;
     expect(Object.keys(cpData ?? {})).toHaveLength(0);
+  });
+});
+
+// ── Regression: node 156008 (Enlivening Overflow) ────────────────────────────
+//
+// UpdateEsoCp2SpecialDescriptions() (esoEditBuild.js, called from
+// UpdateEsoComputedStatsList_Real) calls UpdateEsoCPSkillDesc(156008,
+// cpData.points), a browser-only helper defined in esolog's esocp_simple.js.
+// That script is not part of the Node bundle, so before loader.ts stubbed it,
+// any build with points in node 156008 crashed calculateBuild with
+// "ReferenceError: UpdateEsoCPSkillDesc is not defined".
+//
+// The stub is a no-op on purpose: in the browser, UpdateEsoCPSkillDesc only
+// renders the point-scaled tooltip into the DOM and copies it to
+// g_EsoCpData[skillId].description; calculator.ts already resolves a
+// description from g_EsoCpSkillDesc[156008][points] before injection. The two
+// texts are NOT identical, though: esovcpGetTooltipDescription (esocp_simple.js)
+// rewrites 156008's "Current bonus" dynamically (floor(0.5% * Magicka) capped
+// at 150, and 0 unless points == maxPoints), while the extracted JSON says
+// "Current bonus: 60" at every level. That divergence is unreachable today:
+// the matching rule is toggle+manual gated (GetEsoBuildCpRuleValues only runs
+// for unlocked nodes with a toggled-CP entry) and slottable nodes (skillType 1)
+// stay locked by default, so the injected description never reaches rule
+// matching. If CP toggle support is ever added, re-check the dynamic
+// Current-bonus rewrite.
+
+describe('CP special descriptions — node 156008 (Enlivening Overflow)', () => {
+  const CHAR = {
+    race: 'High Elf',
+    class: 'Sorcerer',
+    level: 50,
+    attributes: { health: 0, magicka: 64, stamina: 0 },
+  } as const;
+
+  it('loader registers the UpdateEsoCPSkillDesc stub', () => {
+    expect(typeof (global as any).UpdateEsoCPSkillDesc).toBe('function');
+  });
+
+  it('calculateBuild with points in node 156008 does not throw', () => {
+    expect(() =>
+      calculateBuild({
+        character: CHAR,
+        championPointNodes: { '156008': { points: 10 } },
+      }),
+    ).not.toThrow();
+  });
+
+  it('node 156008 is injected with its real name and a plain-text description', () => {
+    calculateBuild({
+      character: CHAR,
+      championPointNodes: { '156008': { points: 10 } },
+    });
+
+    const node = (global as any).g_EsoCpData?.['156008'];
+    expect(node).toBeDefined();
+    expect(node.name).toBe('Enlivening Overflow');
+    // calculator.ts mirrors the browser bootstrap by also keying the node
+    // under its name, so the toggle lookups that key by name find the same
+    // entry (the alias is part of the injection contract).
+    expect((global as any).g_EsoCpData?.['Enlivening Overflow']).toBe(node);
+    expect(node.description).toContain('Overhealing yourself or an ally');
+    // Descriptions are stripped of ESO color codes and HTML before injection,
+    // so the engine's ESO_CPEFFECT_MATCHES regexes match plain text.
+    expect(node.description).not.toMatch(/\|c[0-9a-f]{6}|\|r|<[^>]+>/i);
+    // skillType 1 (slottable) without an explicit isUnlocked stays locked:
+    // the wrapper cannot know whether the node is on the Champion bar.
+    expect(node.isUnlocked).toBe(false);
   });
 });
