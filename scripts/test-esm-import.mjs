@@ -85,7 +85,7 @@ const cjsSmokeSrc = `
 // (the package engines field is >= 24). m receives the module namespace.
 const m = require('uesp-eso-build-wrapper');
 
-// Explicit path: pass the bundled artifact yourself.
+// loadInitData() reads the bundled artifact (proves the public export from CJS).
 const data = m.loadInitData();
 const statCount = Object.keys(data.computedStats).length;
 if (statCount !== 204) {
@@ -96,7 +96,9 @@ if (!data._meta?.gameVersion) {
   console.error('[cjs-smoke] loadInitData(): missing _meta.gameVersion');
   process.exitCode = 1;
 }
-m.initEsoEngineFromData({ initData: data });
+// Zero-arg init loads the bundled artifact (the explicit-initData path stays
+// covered by tests/init-engine-with.test.ts).
+m.initEsoEngineFromData();
 
 const stats = m.calculateBuild({
   character: { race: 'High Elf', class: 'Sorcerer', level: 50, attributes: { health: 0, magicka: 64, stamina: 0 } },
