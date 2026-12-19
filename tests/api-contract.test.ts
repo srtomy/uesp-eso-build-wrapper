@@ -69,6 +69,7 @@ describe('public API contract', () => {
       expect.objectContaining({
         calculateBuild: expect.any(Function),
         initEsoEngineFromData: expect.any(Function),
+        loadInitData: expect.any(Function),
         debugBuild: expect.any(Function),
         listAvailableBuffs: expect.any(Function),
         listRacialPassives: expect.any(Function),
@@ -82,7 +83,6 @@ describe('public API contract', () => {
 
   it('does not expose any data-acquisition helper on the entry point', () => {
     for (const removed of [
-      'loadInitData',
       'extractGameData',
       'buildUespGameData',
       'buildUespGameDataFromHttp',
@@ -98,7 +98,21 @@ describe('public API contract', () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.resolve(import.meta.dirname, '../package.json'), 'utf-8'),
     ) as { exports: Record<string, unknown> };
-    expect(Object.keys(pkg.exports).sort()).toEqual(['.', './cp-gate']);
+    expect(Object.keys(pkg.exports).sort()).toEqual([
+      '.',
+      './cp-gate',
+      './vendor/uesp-data/uesp-game-data.json',
+    ]);
+  });
+
+  it('ships the game-data artifact in the tarball', () => {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(import.meta.dirname, '../package.json'), 'utf-8'),
+    ) as { files: string[]; exports: Record<string, string | Record<string, string>> };
+    const artifact = 'vendor/uesp-data/uesp-game-data.json';
+    expect(pkg.files).toContain(artifact);
+    expect(pkg.exports['./vendor/uesp-data/uesp-game-data.json']).toBe(`./${artifact}`);
+    expect(fs.existsSync(path.resolve(import.meta.dirname, '..', artifact))).toBe(true);
   });
 
   it('keeps representative public input and output shapes type-safe', () => {
