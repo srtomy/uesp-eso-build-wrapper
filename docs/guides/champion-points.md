@@ -89,7 +89,7 @@ can be bought for a given allocation.
 ```ts
 import { getCpTree, createCpGate } from 'uesp-eso-build-wrapper';
 
-initEsoEngineFromData({ initData });
+initEsoEngineFromData();
 
 const tree = getCpTree();
 // tree.nodes      CpNode[]      (abilityId, skillId, parentIds, depth, x/y, ...)
