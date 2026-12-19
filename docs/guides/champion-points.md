@@ -87,7 +87,7 @@ per-point descriptions). Use it to render a planner and to decide which nodes
 can be bought for a given allocation.
 
 ```ts
-import { getCpTree, createCpGate } from 'uesp-eso-build-wrapper';
+import { getCpTree, createCpGate, initEsoEngineFromData } from 'uesp-eso-build-wrapper';
 
 initEsoEngineFromData();
 
