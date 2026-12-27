@@ -56,7 +56,7 @@ src/lib/eso-engine/
   loader.ts       — bootstraps UESP scripts into Node's global scope
   env-setup.ts    — minimal DOM mock (jQuery stubs, element registry)
   calculator.ts   — calculateBuild() + catalog functions
-  game-data.ts    — loadInitData(): reads the committed artifact (tests)
+  game-data.ts    — loadInitData(): reads the bundled artifact (tests + init default)
   index.ts        — public API exports
   types.ts        — TypeScript types for all inputs and outputs
 

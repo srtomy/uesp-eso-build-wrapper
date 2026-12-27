@@ -9,8 +9,8 @@ title: Solução de Problemas
 `calculateBuild()` foi chamado antes de `initEsoEngineFromData()`, ou o init falhou silenciosamente.
 
 ```ts
-// uma vez, antes de QUALQUER cálculo
-initEsoEngineFromData({ initData });
+// uma vez, antes de QUALQUER cálculo — usa os dados do jogo embarcados
+initEsoEngineFromData();
 ```
 
 O init é um singleton — chamá-lo de novo é no-op, então é seguro chamá-lo a cada fronteira de request se quiser.

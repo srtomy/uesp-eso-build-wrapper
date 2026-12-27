@@ -20,16 +20,16 @@ ComputedStats (204 stats lidos de g_EsoComputedStats)
 
 ## Precisa de conexão com a internet?
 
-**Calcular builds não precisa de rede.** `calculateBuild()` é síncrono e não faz nenhuma requisição HTTP: o motor roda dentro do processo Node.js e todos os dados de que ele precisa são fornecidos localmente pela sua aplicação.
+**Calcular builds não precisa de rede.** `calculateBuild()` é síncrono e não faz nenhuma requisição HTTP: o motor roda dentro do processo Node.js e os dados de que ele precisa vêm no pacote (ou são fornecidos localmente pela sua aplicação quando você passa `initData`).
 
 | Preocupação       | Onde roda              | Rede?                                    |
 | ----------------- | ---------------------- | ---------------------------------------- |
 | Motor UESP        | local, in-process      | não                                      |
 | Cálculo da build  | local, in-process      | não                                      |
-| Game data         | input local            | não (você carrega de arquivo/banco/memória) |
+| Game data         | embarcado no pacote    | não (vem no tarball)                     |
 | Dados externos    | escolha da aplicação   | opcional — responsabilidade sua          |
 
-Buscar inputs — game data, payloads de item, dumps SQL — acontece **fora** do caminho de cálculo: o wrapper só consome o que você passa e nunca usa rede para *calcular*.
+Buscar inputs — payloads de item, dumps SQL — acontece **fora** do caminho de cálculo: o wrapper só consome o que você passa e nunca usa rede para *calcular*. Os dados do jogo vêm no pacote por padrão e podem ser sobrescritos com `initData`.
 
 ## Como o motor UESP roda no Node.js
 
@@ -55,7 +55,7 @@ Porque o motor nunca foi desenhado como biblioteca Node.js. O `env-setup.ts` do 
 | Dado      | Finalidade                      | Origem                                                        |
 | --------- | ------------------------------- | ------------------------------------------------------------- |
 | Motor     | cálculos de build/stats         | scripts UESP vendored (`vendor/uesp-esochardata/resources/`)  |
-| Game data | inicialização (`UespInitData`: fórmulas, buffs, regras de CP, skills…) | fornecido pela aplicação — copie `vendor/uesp-data/uesp-game-data.json` |
+| Game data | inicialização (`UespInitData`: fórmulas, buffs, regras de CP, skills…) | embarcado no pacote — `loadInitData()` (passe seu próprio `initData` para fixar um patch) |
 | Itens     | equipamento (`BuildInput.items`)| fornecido por build, como payloads de item (shape `UespItemApiData`) |
 
 ## Calculando uma build
@@ -98,7 +98,7 @@ Isso elimina duplicação — e significa que o comportamento da biblioteca acom
 
 O motor original é construído em torno de estado global, e o wrapper adapta isso para Node.js:
 
-- `initEsoEngineFromData({ initData })` inicializa esse estado **uma vez por processo** — chamadas seguintes são no-op (ver `src/lib/eso-engine/index.ts`).
+- `initEsoEngineFromData()` inicializa esse estado **uma vez por processo** — chamadas seguintes são no-op (ver `src/lib/eso-engine/index.ts`). Os dados do jogo embarcados são o default; passe `initData` para fixar um patch.
 - Cada `calculateBuild()` parte de um estado limpo (itens, buffs, nós de CP e skill bars são resetados) para que builds nunca vazem umas nas outras.
 - As chamadas são síncronas. Nenhuma garantia é feita sobre segurança concorrente/paralela além do que o próprio motor oferece.
 

@@ -34,10 +34,10 @@ Bundled files from uesp/uesp-esochardata:
   - vendor/uesp-esochardata/resources/esoEditBuild.js
   - vendor/uesp-esochardata/resources/esobuilddata.js
 
-Generated data (not shipped in the published package):
+Generated data (shipped in the published package):
   - vendor/uesp-data/uesp-game-data.json — committed artifact produced outside this
     package by the project's data pipeline; provenance is recorded in its `_meta`
-    field. Not shipped in the npm tarball.
+    field. Ships in the npm tarball so the package works without extra setup.
 
 --------------------------------------------------------------------------------
 uesp/uesp-esolog

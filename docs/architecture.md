@@ -20,16 +20,16 @@ ComputedStats (204 stats read from g_EsoComputedStats)
 
 ## Does it require an internet connection?
 
-**Build calculations do not require network access.** `calculateBuild()` is synchronous and performs no HTTP requests: the engine runs inside the Node.js process and all data it needs is supplied locally by your application.
+**Build calculations do not require network access.** `calculateBuild()` is synchronous and performs no HTTP requests: the engine runs inside the Node.js process and the data it needs ships with the package (or is supplied locally by your application when you pass `initData`).
 
 | Concern           | Where it runs        | Network?                              |
 | ----------------- | -------------------- | ------------------------------------- |
 | UESP engine       | local, in-process    | no                                    |
 | Build calculation | local, in-process    | no                                    |
-| Game data         | local input          | no (you load it from file/DB/memory)  |
+| Game data         | bundled with the package | no (ships in the tarball)         |
 | External data     | application choice   | optional — your responsibility        |
 
-Obtaining inputs — game data, item payloads, SQL dumps — happens **outside** the calculation path: the wrapper only consumes what you pass and never calls the network to *compute*.
+Obtaining inputs — item payloads, SQL dumps — happens **outside** the calculation path: the wrapper only consumes what you pass and never calls the network to *compute*. Game data ships in the package by default and can be overridden with `initData`.
 
 ## How the UESP engine runs in Node.js
 
@@ -55,7 +55,7 @@ Because the engine was never designed as a Node.js library. The wrapper's `env-s
 | Data      | Purpose                        | Source                                                        |
 | --------- | ------------------------------ | ------------------------------------------------------------- |
 | Engine    | build/stat calculations        | vendored UESP scripts (`vendor/uesp-esochardata/resources/`)  |
-| Game data | engine initialization (`UespInitData`: formulas, buffs, CP rules, skills…) | supplied by the application — copy `vendor/uesp-data/uesp-game-data.json` |
+| Game data | engine initialization (`UespInitData`: formulas, buffs, CP rules, skills…) | bundled with the package — `loadInitData()` (pass your own `initData` to pin a patch) |
 | Item data | build equipment (`BuildInput.items`) | supplied per build, as item payloads (`UespItemApiData` shape) |
 
 ## Calculating a build
@@ -98,7 +98,7 @@ That removes duplication — and it means library behavior is pinned to the vend
 
 The original engine is built around global state, and the wrapper adapts that to Node.js:
 
-- `initEsoEngineFromData({ initData })` initializes that state **once per process** — subsequent calls are no-ops (see `src/lib/eso-engine/index.ts`).
+- `initEsoEngineFromData()` initializes that state **once per process** — subsequent calls are no-ops (see `src/lib/eso-engine/index.ts`). The bundled game data is the default; pass `initData` to pin a patch.
 - Each `calculateBuild()` starts from a clean slate (items, buffs, CP nodes and skill bars are reset) so builds never bleed into each other.
 - Calls are synchronous. No claim is made about concurrent/parallel safety beyond what the engine itself provides.
 

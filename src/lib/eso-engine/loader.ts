@@ -42,8 +42,9 @@ export function loadUespEngine(uespResourcesPath: string, initData: string | Ues
     if (!fs.existsSync(initData)) {
       throw new Error(
         `[eso-engine] Initialization file not found: ${initData}\n` +
-          `The committed game data ships at vendor/uesp-data/uesp-game-data.json ` +
-          `— restore it from the repository (see CONTRIBUTING.md).`,
+          `The game data ships at vendor/uesp-data/uesp-game-data.json inside the package ` +
+          `— reinstall the package, and on bundlers/serverless include vendor/** ` +
+          `(see the Troubleshooting docs).`,
       );
     }
     data = JSON.parse(fs.readFileSync(initData, 'utf-8')) as UespInitData;

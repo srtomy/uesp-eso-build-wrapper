@@ -46,7 +46,7 @@ Não é o caso:
 
 ## Como funciona, em um parágrafo
 
-No `initEsoEngineFromData()`, o wrapper carrega os scripts vendored da UESP no escopo global do Node, semeia-os com os dados do jogo que você fornece (fórmulas, buffs, regras de CP, skills) e simula a superfície mínima de DOM que o motor espera. A cada `calculateBuild()`, ele escreve seus inputs no estado do motor, roda o próprio `UpdateEsoComputedStatsList_Real()` do motor e lê os resultados de `g_EsoComputedStats` num objeto tipado `ComputedStats`.
+No `initEsoEngineFromData()`, o wrapper carrega os scripts vendored da UESP no escopo global do Node, semeia-os com os dados do jogo (embarcados por padrão, ou o `initData` que você passar: fórmulas, buffs, regras de CP, skills) e simula a superfície mínima de DOM que o motor espera. A cada `calculateBuild()`, ele escreve seus inputs no estado do motor, roda o próprio `UpdateEsoComputedStatsList_Real()` do motor e lê os resultados de `g_EsoComputedStats` num objeto tipado `ComputedStats`.
 
 ## Próximos passos
 
