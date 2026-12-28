@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`initData` is optional in `initEsoEngineFromData()`**: with no arguments it loads the bundled game data; pass `initData` to use a pinned or patched artifact.
 - The ESM/CJS package smoke test now proves self-sufficiency: it initializes from the installed tarball with zero arguments and asserts 204 computed stats plus a golden build.
 
+## [0.10.0] — 2026-12-27
+
+### Added
+- bundle the game-data artifact and export loadInitData() (#112) (47352fb)
+
 ## [0.9.0] — 2026-11-28
 
 ### Changed
@@ -143,6 +148,7 @@ ESO update 51 support, previously validated as the `0.8.0-canary.1` pre-release.
 - Golden build-fixture test suite (`build-fixtures.test.ts`)
 - Zero runtime dependencies
 
+[0.10.0]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.6.0...v0.7.0
