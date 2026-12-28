@@ -45,6 +45,14 @@ out of the public surface. Refresh the artifact for the new patch and commit it.
 
 After updating either source, run `npm test`. Update golden values in `tests/engine.test.ts` if they changed intentionally (formula patch).
 
+The static input-stats lists live in `src/lib/eso-engine/input-stats.ts` and are ported from `vendor/uesp-esochardata/editBuild.class.php`. After a submodule update, run:
+
+```bash
+npm run check:input-stats
+```
+
+It compares the three lists (`STATS_UNIQUE_LIST`, `STATS_TYPE_LIST`, `STATS_BASE_LIST`) against the PHP source of truth, ignoring commented-out entries and duplicates, and exits non-zero when they drift.
+
 ## Core principle
 
 **Never implement game formulas.** All stat calculations are the exclusive responsibility of the UESP engine (`esoEditBuild.js`). This wrapper's only job is to inject inputs into that engine and read back outputs. If a stat value seems wrong, the fix is always in the data fed to the engine — never in adding math to wrapper code.
@@ -78,6 +86,14 @@ vendor/
 - Changelog hygiene:
   - `feat:`, `fix:`, `perf:` and `feat!`/`BREAKING CHANGE` appear in the changelog; `chore:`, `ci:`, `test:`, `docs:` are omitted unless the commit body contains `[release-note]`
   - To exclude a PR from the changelog, add `[skip changelog]` to the PR body or the `skip changelog` label
+
+### Automated AI review (CodeRabbit)
+
+[CodeRabbit](https://coderabbit.ai) reviews pull requests on GitHub as a **complementary** layer on top of the local `wrapper-code-reviewer` gate — it does not replace it. It covers external contributions (where the local gate cannot run) and provides an independent second read with a different model. Configuration lives in `.coderabbit.yaml`: English reviews, excludes `vendor/`, `dist/`, `docs/research/` and `package-lock.json`, and instructs the reviewer to flag any game math added to `src/` and to treat `vendor/` as read-only.
+
+- On the Open Source plan, repositories with fewer than 10 stars need a manual trigger: comment `@coderabbitai review` (current changes) or `@coderabbitai full review` (all changes).
+- Mechanical release PRs (`chore: release vX.Y.Z`, label `prepare-release`) are skipped via `reviews.auto_review.ignore_title_keywords` / `labels` in the config.
+- To skip the review on any other PR, add `@coderabbitai ignore` to the PR description.
 
 ## Release
 

@@ -1,0 +1,29 @@
+# CodeRabbit configuration — complementary AI review layer for PRs.
+# The local `wrapper-code-reviewer` gate remains the required review; see CONTRIBUTING.md.
+language: en
+early_access: false
+
+reviews:
+  profile: chill
+  path_filters:
+    - "!vendor/**"
+    - "!dist/**"
+    - "!docs/research/**"
+    - "!package-lock.json"
+  path_instructions:
+    - path: "src/**"
+      instructions: >-
+        Never implement game formulas here — all stat math belongs to the
+        vendored UESP engine. Flag any math added to the wrapper.
+    - path: "vendor/**"
+      instructions: >-
+        Third-party UESP code (submodules). Read-only: review only our
+        integration points, never suggest editing vendor files.
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    # Mechanical release PRs (scripts/prepare-release.mjs) are not worth a review.
+    ignore_title_keywords:
+      - "chore: release"
+    labels:
+      - "!prepare-release"
