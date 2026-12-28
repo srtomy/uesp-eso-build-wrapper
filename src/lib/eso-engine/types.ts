@@ -603,6 +603,38 @@ export interface SetToggle {
 }
 
 /**
+ * Metadata for one computed stat, as returned by `listComputedStatMeta()`.
+ * Mirrors the fields the UESP engine keeps alongside each
+ * `g_EsoComputedStats` entry.
+ */
+export interface ComputedStatMeta {
+  /** Stat ID — the key used in `stats.raw`. Ex: "DamageDone" */
+  statId: string;
+  /** UESP display label. Ex: "Damage Done" */
+  title: string;
+  /**
+   * UESP display format, as the engine stores it:
+   * - `"%"` and `"%2"` → the raw value is a **fraction** (0.12 = 12%); multiply by 100
+   *   for display (`%` shows one decimal, `%2` rounds to an integer);
+   * - `"round2"` → round to two decimals;
+   * - `"resist"`, `"elementresist"`, `"critresist"` → flat resistance shown with its
+   *   converted percentage;
+   * - `""` → plain absolute value.
+   */
+  display: string;
+  /** Engine category. Ex: "basic", "damagedone", "statuseffect". */
+  category: string;
+  /**
+   * Position within the stat's category in the UESP display list — per-category,
+   * not global (the same `idx` repeats across categories). Together with
+   * `category` it gives the engine display order.
+   */
+  idx: number;
+  /** Display suffix appended to the value, when present (ex: " secs", " m/s"). */
+  suffix: string;
+}
+
+/**
  * Result of `calculateBuild()`: the computed stats plus metadata about the
  * same calculation.
  *

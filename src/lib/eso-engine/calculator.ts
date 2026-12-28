@@ -26,6 +26,7 @@ import type {
   BuildInput,
   CalculatedBuild,
   ChampionPointNode,
+  ComputedStatMeta,
   EquipSlot,
   PassiveSkillInfo,
   SkillSlot,
@@ -977,4 +978,49 @@ export function listAvailableToggleSkills(): ToggleSkillInfo[] {
   }
 
   return result.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Returns the catalog of computed stats with their UESP metadata: display label
+ * (`title`), value format (`display`), `category`, per-category index (`idx`)
+ * and display `suffix`.
+ *
+ * Use it to render stats without keeping a hardcoded label/unit table:
+ * `stats.raw[meta.statId]` holds the value the engine computed. A `display` of
+ * `"%"` or `"%2"` means the raw value is a fraction (0.12 = 12%) and must be
+ * multiplied by 100 for display.
+ *
+ * Entries are returned in the UESP display order: category by category (in the
+ * engine's category order), then by `idx` within the category.
+ *
+ * Must be called after `initEsoEngineFromData()`.
+ */
+export function listComputedStatMeta(): ComputedStatMeta[] {
+  const stats = engineGlobals().g_EsoComputedStats;
+  if (!stats || typeof stats !== 'object') return [];
+
+  // The engine data lists stats in UESP display order: category by category,
+  // ascending `idx` inside each category. Keep that order explicitly (stable
+  // sort) so the catalog stays deterministic even if the data is shuffled.
+  const categoryOrder = new Map<string, number>();
+  for (const entry of Object.values(stats)) {
+    const category = entry?.category ?? '';
+    if (!categoryOrder.has(category)) categoryOrder.set(category, categoryOrder.size);
+  }
+
+  return Object.entries(stats)
+    .filter(([, entry]) => entry && typeof entry === 'object')
+    .map(([statId, entry]) => ({
+      statId: entry.statId ?? statId,
+      title: entry.title ?? statId,
+      display: entry.display ?? '',
+      category: entry.category ?? '',
+      idx: Number(entry.idx ?? 0),
+      suffix: entry.suffix ?? '',
+    }))
+    .sort((a, b) => {
+      const byCategory =
+        (categoryOrder.get(a.category) ?? 0) - (categoryOrder.get(b.category) ?? 0);
+      return byCategory !== 0 ? byCategory : a.idx - b.idx;
+    });
 }
