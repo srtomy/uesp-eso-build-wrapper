@@ -1,5 +1,6 @@
 // Ported from PHP editBuild.class.php — STATS_UNIQUE_LIST, STATS_BASE_LIST, STATS_TYPE_LIST.
-// Update when upstream changes these lists between ESO patches.
+// Update when upstream changes these lists between ESO patches, then run
+// `npm run check:input-stats` to confirm the port is in sync.
 // Source: https://github.com/uesp/uesp-esochardata/blob/master/editBuild.class.php
 
 const STATS_UNIQUE_LIST = [
@@ -8,7 +9,6 @@ const STATS_UNIQUE_LIST = [
   'Item.Divines',
   'Item.Bloodthirsty',
   'Item.Sturdy',
-  'Item.Prosperous',
   'Item.Training',
   'Item.MaelstromDamage',
   'ArmorLight',
@@ -425,7 +425,7 @@ const STATS_BASE_LIST = [
   'WerewolfTransformCost',
   'EnchantCooldown',
   'EnchantPotency',
-  // Added after syncing with uesp-game-data.json (patch 49→50)
+  // Added after syncing with uesp-game-data.json (patch 49→50; re-verified in sync at patch 51)
   'AOEDamageDone',
   'AOEHealingDone',
   'BleedDamageDone',
