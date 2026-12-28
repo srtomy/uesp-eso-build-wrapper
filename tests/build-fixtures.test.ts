@@ -7,8 +7,9 @@
  *   - expectedStats: the exact values the UESP engine produced in the browser
  *
  * A test fails if our wrapper diverges from the UESP browser output for any
- * stat present in expectedStats. When a vendor update changes values
- * intentionally, re-capture the fixture and update here.
+ * stat present in expectedStats, and also if the wrapper reports a non-zero
+ * stat that the UESP export reports as zero (or omits entirely). When a vendor
+ * update changes values intentionally, re-capture the fixture and update here.
  */
 
 import fs from 'fs';
@@ -133,6 +134,26 @@ function runFixture(fixturePath: string) {
       .soft(
         absDiff <= FLOAT_TOLERANCE,
         `${statId.padEnd(32)} got=${String(got).padStart(10)}   exp=${String(expected).padStart(10)}   diff=${diffStr}`,
+      )
+      .toBe(true);
+  }
+
+  // Blind-spot guard: the loop above only walks stats present in expectedStats, so a
+  // stat that is zero or absent in the UESP export but non-zero in the wrapper would
+  // slip through. Every stat in our raw output that the export does not report as
+  // non-zero must be zero (or absent) here too.
+  for (const [statId, got] of Object.entries(raw)) {
+    if (SKIP_STATS.has(statId)) continue;
+    if (statId.endsWith('Speed')) continue;
+
+    const expected = expectedStats[statId];
+    if (expected !== undefined && expected !== 0) continue;
+    if (got === undefined || got === null) continue;
+
+    expect
+      .soft(
+        Math.abs(got) <= FLOAT_TOLERANCE,
+        `${statId.padEnd(32)} got=${String(got).padStart(10)}   exp=0 (absent or zero in expectedStats)`,
       )
       .toBe(true);
   }
