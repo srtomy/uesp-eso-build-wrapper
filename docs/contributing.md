@@ -11,7 +11,7 @@ This guide covers developing the library itself. For consumer docs, start at [In
 ```bash
 git clone --recurse-submodules https://github.com/srtomy/uesp-eso-build-wrapper.git
 cd uesp-eso-build-wrapper
-npm install
+npm ci
 npm test
 ```
 
@@ -19,7 +19,10 @@ If you cloned without `--recurse-submodules`:
 
 ```bash
 git submodule update --init --recursive
+npm ci
 ```
+
+`npm test` (and `test:coverage` / `test:fixtures`) runs `scripts/check-submodules.mjs` first (`pretest` hook): if `vendor/uesp-esochardata` or `vendor/uesp-esolog` is empty it fails immediately with the command to fix it, instead of silently running the engine without `esoskills.js`. You can also run it directly with `npm run check:submodules`.
 
 ## Running tests
 
