@@ -55,6 +55,9 @@ export type {
   ComputedStats,
   CalculatedBuild,
   SetToggle,
+  SubclassSlot,
+  SubclassSlots,
+  ClassSkillLineInfo,
   UespItemApiData,
   EquipSlot,
   UespInitData,
@@ -75,6 +78,7 @@ export {
   listPassivesBySkillLine,
   listAvailableSkillLines,
   listAvailableToggleSkills,
+  listClassSkillLines,
 } from './calculator.js';
 export { getCpTree, buildCpTree, resetCpTreeCache } from './cp-tree.js';
 export type { CpTreeSource } from './cp-tree.js';

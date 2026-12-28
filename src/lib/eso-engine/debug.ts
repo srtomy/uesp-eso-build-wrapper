@@ -1,7 +1,7 @@
 import { calculateBuild } from './calculator.js';
 import { engineGlobals } from './engine-globals.js';
 import type { EngineInputValues } from './engine-globals.js';
-import type { BuildInput, ComputedStats } from './types.js';
+import type { BuildInput, ComputedStats, SubclassSlots } from './types.js';
 
 // ---------------------------------------------------------------------------
 // Debug types — they live here (not in types.ts) because they are internal to
@@ -50,6 +50,23 @@ export interface BuildDebugInfo {
    * Useful for tracing where an unexpected value comes from (e.g. which passive set SkillBonusSpellDmg.Flame).
    */
   statSources: Record<string, BuildDebugStatSource[]>;
+  /**
+   * Subclass slots injected into `g_EsoBuildSubclassData` (only the filled
+   * slots — an omitted slot keeps the original class skill line).
+   */
+  subclasses: SubclassSlots;
+}
+
+/** Reads the injected subclass slots from `g_EsoBuildSubclassData`. */
+function readSubclasses(): SubclassSlots {
+  const data = engineGlobals().g_EsoBuildSubclassData ?? {};
+  const result: SubclassSlots = {};
+  for (const n of [1, 2, 3] as const) {
+    const fromClass = data[`Subclass${n}`];
+    const skillLine = data[`SubclassSkillLine${n}`];
+    if (fromClass && skillLine) result[`slot${n}`] = { fromClass, skillLine };
+  }
+  return result;
 }
 
 function pickNonZero(obj: Record<string, number>): Record<string, number> {
@@ -153,5 +170,6 @@ export function debugBuild(input: BuildInput): BuildDebugInfo {
     },
     cpNodes,
     statSources,
+    subclasses: readSubclasses(),
   };
 }

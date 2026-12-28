@@ -26,9 +26,12 @@ import type {
   BuildInput,
   CalculatedBuild,
   ChampionPointNode,
+  ClassSkillLineInfo,
   EquipSlot,
   PassiveSkillInfo,
   SkillSlot,
+  SubclassSlot,
+  SubclassSlots,
   ToggleSkillInfo,
   ToggleSkillInput,
   UespItemApiData,
@@ -175,6 +178,9 @@ export function calculateBuild(input: BuildInput): CalculatedBuild {
     toggledSetBonusCounts,
   } = input;
 
+  // Validate subclass input before touching any engine state (throws on invalid).
+  validateSubclasses(character);
+
   // ─── GLOBAL STATE RESET ───────────────────────────────────────────────────
   // All resets in one place — makes leaks between calls easier to spot.
 
@@ -247,6 +253,23 @@ export function calculateBuild(input: BuildInput): CalculatedBuild {
   g.g_EsoSkillBarData = [emptyBar(), emptyBar()];
   g.g_EsoSkillPassiveData = {};
   g.g_EsoSkillActiveData = {};
+
+  // Subclass data (Update 44+): reset all six engine fields, then fill the
+  // requested slots. The engine copies them to inputValues in
+  // GetEsoInputStatsValues; IsEsoSkillSubclassed() compares skillLine names.
+  const subclassData = (g.g_EsoBuildSubclassData ??= {});
+  for (const n of [1, 2, 3] as const) {
+    subclassData[`Subclass${n}`] = '';
+    subclassData[`SubclassSkillLine${n}`] = '';
+  }
+  if (character.subclasses) {
+    for (const n of [1, 2, 3] as const) {
+      const entry = character.subclasses[`slot${n}`];
+      if (!entry) continue;
+      subclassData[`Subclass${n}`] = entry.fromClass;
+      subclassData[`SubclassSkillLine${n}`] = entry.skillLine;
+    }
+  }
 
   // ─── DATA INJECTION ───────────────────────────────────────────────────────
 
@@ -977,4 +1000,128 @@ export function listAvailableToggleSkills(): ToggleSkillInfo[] {
   }
 
   return result.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// ─── Subclassing (Update 44+) ────────────────────────────────────────────────
+
+/**
+ * Class skill lines of `className` in UESP `skilllineindex` order: sorted
+ * alphabetically including `Class Mastery`. The UESP editor sorts class lines
+ * with PHP `strcmp` (`CompareEsoSkillLineName_Priv`) and derives
+ * `skilllineindex` (the `SubclassN` slot) from that order.
+ */
+function classSkillLineOrder(className: string): string[] {
+  const skills = engineGlobals().g_SkillsData;
+  if (!skills || typeof skills !== 'object') return [];
+  const lines = new Set<string>();
+  for (const skill of Object.values(skills)) {
+    const typeName = skill?.skillTypeName ?? '';
+    const sep = typeName.indexOf('::');
+    if (sep > 0 && typeName.slice(0, sep) === className) {
+      lines.add(typeName.slice(sep + 2));
+    }
+  }
+  // Default sort compares UTF-16 code units (same order as strcmp for ASCII) —
+  // do NOT use localeCompare here.
+  return Array.from(lines).sort();
+}
+
+/**
+ * Validates `character.subclasses` against the UESP editor rules and the
+ * bundled class skill data. Throws a descriptive Error on the first violation.
+ */
+function validateSubclasses(character: { class: string; subclasses?: SubclassSlots }): void {
+  const subclasses = character.subclasses;
+  if (!subclasses) return;
+
+  const entries: { slot: keyof SubclassSlots; n: number; entry: SubclassSlot }[] = [];
+  for (const n of [1, 2, 3] as const) {
+    const slot = `slot${n}` as const;
+    const entry = subclasses[slot];
+    if (entry) entries.push({ slot, n, entry });
+  }
+  if (entries.length === 0) return;
+
+  if (entries.length > 2) {
+    throw new Error(
+      '[eso-engine] character.subclasses: at most 2 class skill lines can be subclassed ' +
+        '(at least one original class skill line must remain)',
+    );
+  }
+
+  const ownLines = classSkillLineOrder(character.class);
+  if (ownLines.length === 0) {
+    throw new Error(
+      `[eso-engine] character.subclasses: unknown character class "${character.class}"`,
+    );
+  }
+  // Class Mastery occupies one of the UESP slots 1..3 (slot 1 for Arcanist/Sorcerer,
+  // slot 2 for the other classes) and has no subclass button in the editor.
+  const classMasterySlot = ownLines.indexOf('Class Mastery') + 1;
+  const validSlots = [1, 2, 3].filter((n) => n !== classMasterySlot);
+
+  const usedFromClasses = new Map<string, string>();
+  for (const { slot, n, entry } of entries) {
+    const path = `character.subclasses.${slot}`;
+    if (n === classMasterySlot) {
+      throw new Error(
+        `[eso-engine] ${path}: slot ${n} is Class Mastery for ${character.class} and cannot be ` +
+          `subclassed (valid slots: ${validSlots.join(', ')})`,
+      );
+    }
+    const { fromClass, skillLine } = entry;
+    if (fromClass === character.class) {
+      throw new Error(
+        `[eso-engine] ${path}.fromClass: "${fromClass}" is the character's own class`,
+      );
+    }
+    const fromLines = classSkillLineOrder(fromClass);
+    if (fromLines.length === 0) {
+      throw new Error(`[eso-engine] ${path}.fromClass: unknown class "${fromClass}"`);
+    }
+    if (skillLine === 'Class Mastery') {
+      throw new Error(`[eso-engine] ${path}.skillLine: "Class Mastery" cannot be subclassed`);
+    }
+    if (!fromLines.includes(skillLine)) {
+      throw new Error(
+        `[eso-engine] ${path}.skillLine: "${skillLine}" does not belong to ${fromClass}`,
+      );
+    }
+    const previousSlot = usedFromClasses.get(fromClass);
+    if (previousSlot) {
+      throw new Error(
+        `[eso-engine] ${path}.fromClass: "${fromClass}" is already used in ${previousSlot} ` +
+          '(each subclass must come from a different class)',
+      );
+    }
+    usedFromClasses.set(fromClass, slot);
+  }
+}
+
+/**
+ * Returns the class skill lines of `className` with the UESP subclass slot each
+ * one occupies, in UESP `skilllineindex` order (`Class Mastery` excluded).
+ *
+ * `subclassSlot` is the `slotN` key to use in `BuildInput.character.subclasses`,
+ * or `null` when the line has no `SubclassN` field in the UESP data (the
+ * alphabetically-last line, index 4 — a UESP editor limitation). Every class has
+ * two usable slots; the slot occupied by `Class Mastery` is not subclassable.
+ *
+ * Must be called after `initEsoEngineFromData()`.
+ *
+ * @param className - Class name as passed to `BuildInput.character.class`.
+ *   Ex: "Sorcerer", "Dragonknight"
+ */
+export function listClassSkillLines(className: string): ClassSkillLineInfo[] {
+  const lines = classSkillLineOrder(className);
+  const result: ClassSkillLineInfo[] = [];
+  for (const skillLine of lines) {
+    if (skillLine === 'Class Mastery') continue;
+    const index = lines.indexOf(skillLine) + 1;
+    result.push({
+      skillLine,
+      subclassSlot: index <= 3 ? (index as 1 | 2 | 3) : null,
+    });
+  }
+  return result;
 }
