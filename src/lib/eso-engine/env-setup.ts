@@ -77,13 +77,17 @@ export function stopStatTermCapture(): Map<string, Map<number, string>> {
  * The engine only indexes it per operand (`computeElements[computeIndex]`);
  * the returned chain mirrors `.text(...)` writes into the capture map.
  */
-function createComputeElementsMock(statId: string): any {
-  const elements = new Map<number, any>();
-  const elementAt = (index: number): any => {
+interface MockComputeElement {
+  text(value?: string): MockComputeElement | string;
+}
+
+function createComputeElementsMock(statId: string): Record<string, unknown> {
+  const elements = new Map<number, MockComputeElement>();
+  const elementAt = (index: number): MockComputeElement => {
     let element = elements.get(index);
     if (!element) {
-      element = createChainMock();
-      element.text = (v?: string) => {
+      const chain = createChainMock() as MockComputeElement;
+      chain.text = (v?: string) => {
         if (v !== undefined) {
           if (statTermCapture) {
             let byIndex = statTermCapture.get(statId);
@@ -93,10 +97,11 @@ function createComputeElementsMock(statId: string): any {
             }
             byIndex.set(index, String(v));
           }
-          return element;
+          return chain;
         }
         return '';
       };
+      element = chain;
       elements.set(index, element);
     }
     return element;

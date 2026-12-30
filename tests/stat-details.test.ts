@@ -205,8 +205,16 @@ describe('debugBuild statDetails', () => {
   });
 
   it('handles partial captures, odd prefixes and synthetic stat values', () => {
-    const stats = engineStats() as unknown as Record<string, any>;
-    const g = globalThis as unknown as Record<string, any>;
+    type ComputeElementsMock = {
+      [index: number]: { text(value?: string): string };
+      length?: number;
+      [Symbol.toStringTag]?: string;
+    };
+    const stats = engineStats() as unknown as Record<string, unknown>;
+    const g = globalThis as unknown as {
+      UpdateEsoComputedStatsList_Real: () => void;
+      $: (selector: string) => { find(selector: string): ComputeElementsMock };
+    };
     const originalUpdate = g.UpdateEsoComputedStatsList_Real;
     const originalDollar = g.$;
 
