@@ -134,11 +134,25 @@ export interface UespItemApiData {
   setBonusCount3?: string;
   setBonusCount4?: string;
   setBonusCount5?: string;
+  setBonusCount6?: string;
+  setBonusCount7?: string;
+  setBonusCount8?: string;
+  setBonusCount9?: string;
+  setBonusCount10?: string;
+  setBonusCount11?: string;
+  setBonusCount12?: string;
   setBonusDesc1?: string;
   setBonusDesc2?: string;
   setBonusDesc3?: string;
   setBonusDesc4?: string;
   setBonusDesc5?: string;
+  setBonusDesc6?: string;
+  setBonusDesc7?: string;
+  setBonusDesc8?: string;
+  setBonusDesc9?: string;
+  setBonusDesc10?: string;
+  setBonusDesc11?: string;
+  setBonusDesc12?: string;
   abilityDesc?: string;
   link?: string;
   [key: string]: string | undefined; // extra API fields
