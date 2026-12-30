@@ -31,7 +31,7 @@ describe('debugBuild statDetails', () => {
     const stats = engineStats();
 
     expect(Object.keys(debug.statDetails).sort()).toEqual(Object.keys(stats).sort());
-    expect(debug.computedStats).toEqual(regular.raw);
+    expect(debug.computedStats).toEqual(regular.stats.raw);
     expect('statDetails' in regular).toBe(false);
 
     for (const [statId, detail] of Object.entries(debug.statDetails)) {
