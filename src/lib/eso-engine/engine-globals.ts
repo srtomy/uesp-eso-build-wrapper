@@ -18,8 +18,12 @@ import type { UespItemApiData } from './types.js';
 
 /** One stat object in `g_EsoComputedStats`. */
 export interface EngineStatEntry {
-  value: number;
-  preCapValue: number;
+  /** Final value; the engine sets `"ERR"` when the formula fails. */
+  value: number | 'ERR';
+  /** Pre-cap value (after rounding, before min/max); left `0`/stale on the error path. */
+  preCapValue?: number;
+  /** RPN formula tokens — operands plus `*`/`+`/`-` operators (upstream, patch-volatile). */
+  compute?: string[];
   /** Stat ID — mirrors the `g_EsoComputedStats` key. */
   statId: string;
   /** UESP display label. Ex: "Damage Done" */

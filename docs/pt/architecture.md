@@ -76,7 +76,7 @@ g_EsoComputedStats (cada stat com .value atualizado in place)
 BuildCalculationResult ({ stats: chaves nomeadas + raw com os 204 stats, setToggles })
 ```
 
-`debugBuild(input)` roda o mesmo cálculo e ainda retorna cada input por categoria e qual fonte contribuiu para cada stat — ferramenta de diagnóstico para investigar divergências, não caminho de produção.
+`debugBuild(input)` roda o mesmo cálculo e ainda retorna cada input por categoria, qual fonte contribuiu para cada stat e a decomposição da fórmula por stat (`statDetails`) — ferramenta de diagnóstico para investigar divergências, não caminho de produção.
 
 ## Sem reimplementar fórmulas do ESO
 

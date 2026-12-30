@@ -110,3 +110,28 @@ console.log(info.statSources.SpellDamage); // who set SpellDamage, in order
 ```
 
 It runs the same calculation — use it in tests or local debugging, not in production paths.
+
+### Stat breakdown (`statDetails`)
+
+`debugBuild()` also returns `statDetails`: for every computed stat, the same formula decomposition the UESP "Detalhes" panel shows — the final `value`, `preCapValue` (after rounding, before min/max caps) and the ordered `terms` (one per formula operand, operators omitted):
+
+```ts
+const stamina = info.statDetails.Stamina;
+// {
+//   value: 19104,
+//   preCapValue: 19104,
+//   terms: [
+//     { expression: "220 * Level + 1000", text: "12000", prefix: "", value: 12000 },
+//     { expression: "111 * Attribute.Stamina", text: "+7104", prefix: "+", value: 7104 },
+//     // ...
+//     { expression: "1 + Skill.Stamina + Buff.Stamina", text: "x1", prefix: "x", value: 1 },
+//   ],
+// }
+```
+
+- **Diagnostic and patch-volatile** — `expression` tokens come from the engine's own `stat.compute` and can change between ESO patches; do not build stable features on them.
+- **Terms are operands, not a step-by-step fold** — products, rounding after `*` and min/max caps happen inside the engine; summing the terms does not reproduce `value`.
+- **Display precision** — non-integer operands are captured from the engine-rendered text (`toFixed(3)`), so `value` carries at most 3 decimals. `text` is the ready-to-display label (`+7104`, `x1`, `-1`); `prefix` and `value` are its structured parse.
+- On formula failure `value` is `"ERR"` and `preCapValue` is `null`; a failed dependency can cascade `NaN` into dependent stats (the same `NaN` shown in `computedStats`); when no operand text was captured for a stat, `terms` is `[]`.
+- `preCapValue` is the engine value after rounding and before min/max caps; with the currently bundled game data the caps are inert, so it equals `value` today.
+- Final display formatting (`%`, suffix, rounding, title) still comes from [`listComputedStatMeta()`](/api/functions/listComputedStatMeta) — same as `stats.raw`.

@@ -98,6 +98,8 @@ export type {
   BuildDebugInputValues,
   BuildDebugCpNode,
   BuildDebugStatSource,
+  StatDetail,
+  StatTermDetail,
 } from './debug.js';
 export { loadInitData };
 

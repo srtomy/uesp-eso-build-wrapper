@@ -1,6 +1,7 @@
 import { calculateBuild } from './calculator.js';
+import { stopStatTermCapture, startStatTermCapture } from './env-setup.js';
 import { engineGlobals } from './engine-globals.js';
-import type { EngineInputValues } from './engine-globals.js';
+import type { EngineInputValues, EngineStatEntry } from './engine-globals.js';
 import type { BuildInput, ComputedStats, SubclassSlots } from './types.js';
 
 // ---------------------------------------------------------------------------
@@ -38,6 +39,55 @@ export interface BuildDebugInputValues {
   SkillLineWeaponDmg: Record<string, number>;
 }
 
+/** One operand of a computed stat formula, as evaluated and rendered by the engine. */
+export interface StatTermDetail {
+  /**
+   * Operand token from `stat.compute` (opaque, patch-volatile formula text).
+   * Ex: `"220 * Level + 1000"`.
+   */
+  expression: string;
+  /**
+   * Engine-rendered term: prefix + formatted value, exactly as the UESP
+   * "Detalhes" panel shows it. Ex: `"+7104"`, `"x1"`, `"-1"`.
+   */
+  text: string;
+  /** Leading operator the engine renders before the value. */
+  prefix: '' | '+' | '-' | 'x';
+  /**
+   * Numeric value parsed from `text`; `null` when not a finite number.
+   * Inherits the engine's 3-decimal display precision (non-integers are
+   * rendered with `toFixed(3)` before reaching the panel text).
+   */
+  value: number | null;
+}
+
+/**
+ * Decomposition of one computed stat, mirroring the UESP "Detalhes" panel.
+ *
+ * Diagnostic only: the terms are the formula's operands **in order**, not a
+ * step-by-step fold — products, rounding after `*` and min/max caps happen
+ * inside the engine, so summing the terms does not reproduce `value`.
+ */
+export interface StatDetail {
+  /**
+   * Final stat value — mirrors `computedStats[statId]` when the engine value
+   * is numeric (including `NaN` from a failed dependency cascading through
+   * `eval`); the engine uses `"ERR"` when the formula itself fails (that key
+   * is omitted from `computedStats`). Other non-numeric leftovers normalize
+   * to `"ERR"`.
+   */
+  value: number | 'ERR';
+  /**
+   * Pre-cap value (after rounding, before min/max); `null` when
+   * `value === 'ERR'`. The engine never assigns `preCapValue` on its error
+   * path, so the wrapper derives this per call instead of trusting the
+   * global's leftover `0`/stale value. May be `NaN` on a cascaded failure.
+   */
+  preCapValue: number | null;
+  /** Operands in `stat.compute` order (operators are not listed). */
+  terms: StatTermDetail[];
+}
+
 export interface BuildDebugInfo {
   /** All computed stats (same as raw in ComputedStats). */
   computedStats: Record<string, number>;
@@ -55,6 +105,16 @@ export interface BuildDebugInfo {
    * slots — an omitted slot keeps the original class skill line).
    */
   subclasses: SubclassSlots;
+  /**
+   * Per-stat formula breakdown captured from the engine — one entry per
+   * `g_EsoComputedStats` stat, keyed by the same `statId` used in
+   * `computedStats` and `listComputedStatMeta()`.
+   *
+   * Diagnostic and **patch-volatile**: `stat.compute` tokens are upstream
+   * formula internals that change between ESO patches. When no operand text
+   * was captured for a stat, `terms` degrades to `[]`.
+   */
+  statDetails: Record<string, StatDetail>;
 }
 
 /** Reads the injected subclass slots from `g_EsoBuildSubclassData`. */
@@ -78,6 +138,97 @@ function pickNonZero(obj: Record<string, number>): Record<string, number> {
   return out;
 }
 
+/** RPN operators in `stat.compute`; every other token is an operand. */
+const COMPUTE_OPERATORS = new Set(['*', '+', '-']);
+
+/**
+ * Splits an engine-rendered term into its display prefix and numeric part,
+ * mirroring UpdateEsoComputedStat's prefix rule (esoEditBuild.js:4631-4634):
+ * the prefix rendered by the engine depends on the next token in `compute` —
+ * `+` only for non-negative operands followed by `+`, `-` for subtraction
+ * terms, `x` for multiplier operands. A negative operand followed by `+` keeps
+ * `prefix: ''` and a negative numeric string (e.g. text `"-5"` → value `-5`).
+ */
+function splitTermPrefix(
+  text: string,
+  nextToken: string | undefined,
+): { prefix: StatTermDetail['prefix']; numeric: string } {
+  if (nextToken === '*') {
+    return text.startsWith('x')
+      ? { prefix: 'x', numeric: text.slice(1) }
+      : { prefix: '', numeric: text };
+  }
+  if (nextToken === '-') {
+    return text.startsWith('-')
+      ? { prefix: '-', numeric: text.slice(1) }
+      : { prefix: '', numeric: text };
+  }
+  if (nextToken === '+' && text.startsWith('+')) {
+    return { prefix: '+', numeric: text.slice(1) };
+  }
+  return { prefix: '', numeric: text };
+}
+
+/**
+ * Pairs each operand of `stat.compute` with the text the engine rendered for
+ * it (capture map is keyed by operand ordinal, as UpdateEsoComputedStat only
+ * increments its compute index for non-operator tokens). Returns `[]` when no
+ * operand text was captured at all; partial captures keep the missing
+ * operands with `text: ''` and `value: null`.
+ */
+function buildStatTerms(
+  compute: string[] | undefined,
+  captured: Map<number, string> | undefined,
+): StatTermDetail[] {
+  if (!Array.isArray(compute) || !captured || captured.size === 0) return [];
+
+  const terms: StatTermDetail[] = [];
+  let operandOrdinal = 0;
+  for (let i = 0; i < compute.length; i++) {
+    const expression = compute[i];
+    if (COMPUTE_OPERATORS.has(expression)) continue;
+
+    const rawText = captured.get(operandOrdinal);
+    operandOrdinal++;
+    if (rawText === undefined) {
+      terms.push({ expression, text: '', prefix: '', value: null });
+      continue;
+    }
+
+    const { prefix, numeric } = splitTermPrefix(rawText, compute[i + 1]);
+    const parsed = numeric === '' ? Number.NaN : Number(numeric);
+    terms.push({
+      expression,
+      text: rawText,
+      prefix,
+      value: Number.isFinite(parsed) ? parsed : null,
+    });
+  }
+  return terms;
+}
+
+/** Builds `BuildDebugInfo.statDetails` from the engine stats and captured texts. */
+function buildStatDetails(
+  stats: Record<string, EngineStatEntry>,
+  capturedTerms: Map<string, Map<number, string>>,
+): Record<string, StatDetail> {
+  const details: Record<string, StatDetail> = {};
+  for (const [statId, stat] of Object.entries(stats)) {
+    if (!stat || typeof stat !== 'object') continue;
+    const rawValue = stat.value;
+    const value: StatDetail['value'] =
+      typeof rawValue === 'number' || rawValue === 'ERR' ? rawValue : 'ERR';
+    const preCapValue =
+      value === 'ERR' ? null : typeof stat.preCapValue === 'number' ? stat.preCapValue : null;
+    details[statId] = {
+      value,
+      preCapValue,
+      terms: buildStatTerms(stat.compute, capturedTerms.get(statId)),
+    };
+  }
+  return details;
+}
+
 /**
  * Runs calculateBuild and returns detailed diagnostic information about the engine state.
  * Useful for debugging discrepancies between expected and computed stats.
@@ -89,6 +240,7 @@ function pickNonZero(obj: Record<string, number>): Record<string, number> {
  * - `cpNodes`: CP node state (name, points, isUnlocked)
  * - `statSources`: per-stat source log — which passive/CP/buff set each value;
  *   useful for tracing where an unexpected value comes from
+ * - `statDetails`: per-stat formula breakdown (operands as the engine renders them)
  *
  * Why the monkey-patch on GetEsoInputValues:
  * Calling GetEsoInputValues() a second time after calculateBuild() gives incorrect
@@ -112,10 +264,16 @@ export function debugBuild(input: BuildInput): BuildDebugInfo {
     };
   }
 
+  // Capture the per-operand texts UpdateEsoComputedStat writes to the stat
+  // elements during the calculation (no formula evaluation in the wrapper).
+  let capturedTerms: Map<string, Map<number, string>> = new Map();
+  startStatTermCapture();
+
   let stats: ComputedStats;
   try {
     stats = calculateBuild(input).stats;
   } finally {
+    capturedTerms = stopStatTermCapture();
     if (typeof origGetInputValues === 'function') g.GetEsoInputValues = origGetInputValues;
   }
 
@@ -152,8 +310,12 @@ export function debugBuild(input: BuildInput): BuildDebugInfo {
     }));
   }
 
+  // calculateBuild() succeeded, so g_EsoComputedStats was initialized by it.
+  const statDetails = buildStatDetails(g.g_EsoComputedStats!, capturedTerms);
+
   return {
     computedStats: stats.raw,
+    statDetails,
     inputValues: {
       Skill2: pickNonZero(iv.Skill2 ?? {}),
       CP: pickNonZero(iv.CP ?? {}),
