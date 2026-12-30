@@ -2,7 +2,7 @@
 /**
  * Smoke test for the ESM-only package: packs the tarball, installs it into a clean
  * project and imports 'uesp-eso-build-wrapper' via `import` (ESM) and via `require` from
- * CJS (require(esm), stable on Node >= 22.12 — the package engines field is >= 24),
+ * CJS (require(esm), stable on Node >= 22.12 — the package engines field is >= 26),
  * initializing the engine and calculating a build.
  *
  * It is the real package-resolution + self-sufficiency test:
@@ -82,7 +82,7 @@ console.log(\`[esm-smoke] ok — Health=\${stats.Health} Magicka=\${stats.Magick
 
 const cjsSmokeSrc = `
 // require(esm): the package is ESM-only; on Node >= 22.12 require() of ESM is stable
-// (the package engines field is >= 24). m receives the module namespace.
+// (the package engines field is >= 26). m receives the module namespace.
 const m = require('uesp-eso-build-wrapper');
 
 // loadInitData() reads the bundled artifact (proves the public export from CJS).

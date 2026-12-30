@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`initData` is optional in `initEsoEngineFromData()`**: with no arguments it loads the bundled game data; pass `initData` to use a pinned or patched artifact.
 - The ESM/CJS package smoke test now proves self-sufficiency: it initializes from the installed tarball with zero arguments and asserts 204 computed stats plus a golden build.
 
+### Changed
+
+- **BREAKING:** requires Node.js >= 26 (Lithium LTS); `engines`, CI workflows, test matrix and EN/PT docs moved from Node 24 to Node 26.
+
 ## [0.10.0] — 2026-12-27
 
 ### Added
