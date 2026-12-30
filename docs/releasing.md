@@ -37,7 +37,6 @@ dev                 main                  CI (gate)                npm
  │                   │                      │                       │
  │ 2. canary (optional — high-risk changes only, before the merge)  │
  │    ▹ workflow_dispatch  ref=<branch>  npm_tag=canary             │
- │    then `npm stage approve <stage-id>` locally (2FA)             │
  ├──────────────────────────────────────────┼──────────────────────►│ 0.8.0-canary.1
  │                   │                      │                       │ @canary
  │ 3. ▹ Prepare release  0.8.0-rc.1         │                       │
@@ -47,12 +46,12 @@ dev                 main                  CI (gate)                npm
  │                   │  merge (bump + CHANGELOG)                    │
  │ 4. ▹ Publish  version=0.8.0-rc.1  npm_tag=rc                     │
  │    tags + GitHub Release + docs; stages npm ────────────────────►│ staged (not installable)
- │ 5. `npm stage approve <stage-id>` locally (2FA) ────────────────►│ 0.8.0-rc.1
+ │ 5. `npm stage approve <stage-id>` (2FA, local) ─────────────────►│ 0.8.0-rc.1
  │                   │                      │                       │ @rc
  │ 6. consumer validation (editor)          │                       │
  │                   │                      │                       │
  │ 7. ▹ Prepare release 0.8.0 ─► ▸ PR ─► merge                      │
- │ 8. ▹ Publish (npm_tag=latest) ─► `npm stage approve` ───────────►│ 0.8.0
+ │ 8. ▹ Publish (npm_tag=latest) ─► approve ───────────────────────►│ 0.8.0
  │                   │                      │                       │ @latest
 ```
 
@@ -68,15 +67,14 @@ Steps in words:
    like any other PR.
 4. **Publish** (`workflow_dispatch`, `npm_tag=rc`) validates and builds, stages
    the package on npm under `rc`, tags the commit, creates the GitHub Release
-   (marked pre-release) and deploys the docs (skipped for pre-releases). The npm
-   version is **staged, not installable** until step 5.
-5. The maintainer inspects the staged package and approves it locally with 2FA:
-   `npm stage approve <stage-id>`. Only then does npm publish `0.8.0-rc.1` and
-   move the `rc` dist-tag. (Or `npm stage reject <stage-id>` to discard it.)
+   (marked pre-release) and deploys the docs (skipped for pre-releases). The
+   version stays **staged** (not installable) until step 5.
+5. Approve locally with 2FA: `npm stage approve <stage-id>`. Only then does npm
+   publish `0.8.0-rc.1` and move the `rc` dist-tag.
 6. Consumers install `@rc` and validate.
 7. **Prepare release** `0.8.0` → PR → merge.
-8. **Publish** with the default `npm_tag=latest` → stage → approve locally →
-   `latest` moves to `0.8.0`.
+8. **Publish** with the default `npm_tag=latest` → approve → `latest` moves to
+   `0.8.0`.
 
 ## What happens to the npm dist-tags
 
@@ -95,52 +93,19 @@ final `0.8.0` automatically.
 
 ## Staged publishing (npm approval)
 
-The **Publish release** workflow does not call `npm publish`. It runs
-`npm stage publish --tag <dist-tag> --access public --provenance` using npm
-**trusted publishing** (GitHub Actions OIDC, `id-token: write`) with a trusted
-publisher that is only allowed `npm stage publish` — there is no long-lived npm
-token in the repository. npm stores the package in a staged state and prints the
-stage id in the workflow summary (and in the job log).
-
-The dispatch already creates the tag, the GitHub Release and (for stable versions)
-deploys the docs. Only the npm publication waits for a human with 2FA. The
-commands below require npm >= 11.15 on your machine (`npm install -g npm@latest`;
-Node 24.x bundles an older npm):
+`Publish release` stages the package with `npm stage publish`, authenticated via
+npm trusted publishing (OIDC; no long-lived token). The workflow summary prints
+the stage id. Approval happens locally with 2FA (npm >= 11.15):
 
 ```bash
-# list staged versions of the package (no 2FA prompt)
-npm stage list uesp-eso-build-wrapper
-
-# inspect the staged package before approving (optional)
-npm stage view <stage-id>
-npm stage download <stage-id>
-
-# publish it — requires 2FA
-npm stage approve <stage-id>
-
-# or discard it — requires 2FA
-npm stage reject <stage-id>
+npm stage list uesp-eso-build-wrapper   # list staged versions
+npm stage approve <stage-id>            # publish (requires 2FA)
+npm stage reject <stage-id>             # discard (requires 2FA)
 ```
 
-Rules and gotchas:
-
-- The stage id is in the dispatch's step summary. The trusted publisher only
-  allows `npm stage publish` (and OIDC tokens cannot run `npm stage` subcommands),
-  so `list`/`view`/`approve`/`reject` always happen on the maintainer's machine
-  (or the npm website), never inside the workflow.
-- A staged version occupies its SemVer slot: you cannot stage the same version
-  twice. Reject it first (`npm stage reject`) and restage if needed.
-- The `--tag` (`latest`, `rc`, `canary`, …) is immutable for a staged package. To
-  change the tag, reject the stage and run the dispatch again.
-- `npm stage publish` is the authoritative gate: it fails if the version is
-  already published or already staged. The workflow also runs an advisory
-  `npm view` check before staging, but that only covers published versions.
-- If you **reject** a stage, the git tag and GitHub Release created by the same
-  dispatch are already public: delete the release/tag manually (docs deploy is
-  not rolled back automatically either). Prefer approving when only docs timing
-  is at stake; reject when the tarball itself is wrong.
-- Pre-releases (`X.Y.Z-rc.1`) never take the `latest` dist-tag; the workflow
-  enforces a non-`latest` `npm_tag` before staging.
+The dispatch already created the tag, GitHub Release and (for stable versions)
+the docs deploy. If you reject a stage, delete the tag/GitHub Release manually. A
+staged version reserves its SemVer slot and tag, so reject before restaging.
 
 ## Hotfixes
 
@@ -192,8 +157,8 @@ Rules:
 | What              | Where                          | Notes                                                                 |
 | ----------------- | ------------------------------ | --------------------------------------------------------------------- |
 | Prepare a release | `.github/workflows/prepare-release.yml` | `version` (`auto` or explicit, pre-releases included) and `ref` (default `main`, use `release/0.x` for hotfixes). Runs `scripts/prepare-release.mjs` and opens the PR. |
-| Publish a release | `.github/workflows/publish-release.yml` | `version`, `ref`, `npm_tag` (default `latest`). Validates, builds, stages the npm package with provenance (OIDC trusted publishing, `npm stage publish`), tags, creates the GitHub Release and deploys docs. Refuses to put a version containing `-` on `latest`, and skips the docs deploy for pre-releases. |
-| Approve a staged release | maintainer machine (npm CLI >= 11.15) | `npm stage approve <stage-id>` (or `npm stage reject`) — requires 2FA. The stage id is in the Publish workflow summary. |
+| Publish a release | `.github/workflows/publish-release.yml` | `version`, `ref`, `npm_tag` (default `latest`). Validates, builds, stages the npm package with provenance (OIDC), tags, creates the GitHub Release and deploys docs. Refuses `latest` for pre-releases and skips their docs deploy. |
+| Approve a staged release | maintainer machine (npm >= 11.15) | `npm stage approve <stage-id>` (requires 2FA; id in the workflow summary). |
 | Version + changelog | `scripts/prepare-release.mjs` | Filters Conventional Commits (B+), bumps SemVer, writes `CHANGELOG.md`. Supports `--dry-run`. |
 
 Both workflows are manual `workflow_dispatch` on purpose: releases are a

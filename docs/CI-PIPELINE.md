@@ -144,26 +144,24 @@ Options considered:
 Scope:
 
 - `prepare-release.yml`: `on: workflow_dispatch` (`version: auto|vX.Y.Z`) → `scripts/prepare-release.mjs` (B+ filter) → PR `release/vX.Y.Z` (`prepare-release` label, `chore: release vX.Y.Z`, `CHANGELOG.md` + `package.json` bump). **CI is 100% deterministic — no LLM.**
-- `publish-release.yml`: `on: workflow_dispatch` (`ref: main`, `version` **empty** → reads `package.json`) → validates the version format and that `package.json` matches it, verifies `CHANGELOG.md` and (advisory) that the version is not already published on npm, resolves the npm dist-tag, builds, **stages** the package with `npm stage publish --tag <tag> --access public --provenance` using npm trusted publishing (GitHub Actions OIDC, `id-token: write`; no npm token), extracts release notes, `git tag vX.Y.Z && git push`, `softprops/action-gh-release`, and deploys docs (stable releases only). The staged package is not installable until a maintainer approves it locally with 2FA (`npm stage approve <stage-id>`); the workflow summary prints the stage id and the inspect/approve/reject commands. The workflow installs npm 12.x because `npm stage` requires npm >= 11.15 and Node 24.x ships an older npm.
+- `publish-release.yml`: `on: workflow_dispatch` (`ref: main`, `version` **empty** → reads `package.json`) → validates the version/changelog, builds, **stages** the package with `npm stage publish --provenance` using npm trusted publishing (OIDC, no npm token), tags + GitHub Release, and deploys docs (stable releases only). The package stays staged until a maintainer approves it locally with 2FA (`npm stage approve <stage-id>`, printed in the workflow summary); the job installs npm 12.x because `npm stage` requires npm >= 11.15.
 - `.github/release.yml`: fallback categories for GitHub auto-generated notes (labels `skip changelog` excluded).
 - Document the flow in `CONTRIBUTING.md`.
 - **AI (optional, local-only):** `changelog-polish` agent runs on the developer machine via `opencode` after the prepare PR is created, reading commit/PR bodies and rewriting bullets to user-facing language. Never in CI; the PR is the review gate.
 
 ### One-time repository setup
 
-- npm trusted publisher (GitHub Actions) for the package, scoped to the workflow and allowed **only** to stage publishes:
+- npm trusted publisher (GitHub Actions) scoped to the workflow and allowed **only** to stage publishes:
   `npm trust github uesp-eso-build-wrapper --repository srtomy/uesp-eso-build-wrapper --file publish-release.yml --allow-stage-publish`
-  (requires npm >= 11.15 and 2FA; verify with `npm trust list uesp-eso-build-wrapper`). Do not pass `--allow-publish`, and do not configure an environment claim since the workflow no longer uses `environment: release`.
-- npm package access settings: "Require two-factor authentication and disallow tokens (recommended)" — no granular access token with bypass 2FA is needed. Delete the `NPM_TOKEN` secret and the `NPM_PUBLISH_ENABLED` variable; the `release` environment is no longer used.
+  (requires npm >= 11.15 and 2FA). Set package access to "Require two-factor authentication and disallow tokens"; delete the `NPM_TOKEN` secret, the `NPM_PUBLISH_ENABLED` variable and the `release` environment.
 - Pages must be served by "GitHub Actions" (Settings → Pages) for the `deploy-docs` job.
 - Branch protection must list the CI checks (§3); the Prepare release PR is a normal PR and goes through the same gate.
 
 ### Operational notes
 
 - Dispatch **Publish release** right after merging the release PR: the tag points at the current `main` HEAD, so a PR merged in between would ship unreleased.
-- After the dispatch finishes, approve the staged package on a machine with npm >= 11.15 and 2FA enabled: `npm stage approve <stage-id>` (the stage id is in the workflow summary). Use `npm stage view`/`download` to inspect and `npm stage reject` to discard.
-- The dispatch creates the git tag, GitHub Release and docs deploy **before** the npm approval; if the stage is rejected, delete the tag/GitHub Release manually.
-- Pre-releases (`X.Y.Z-rc.1`) never become `latest`: `npm_tag` must be `rc`/`canary`/… and the docs deploy is skipped. The staged `--tag` is immutable — to change it, reject the stage and re-dispatch.
+- After the dispatch, approve the staged package locally with 2FA: `npm stage approve <stage-id>` (id in the workflow summary); use `npm stage reject <stage-id>` to discard (delete the tag/GitHub Release manually).
+- Pre-releases (`X.Y.Z-rc.1`) never become `latest`: `npm_tag` must be `rc`/`canary`/… and the docs deploy is skipped.
 
 ---
 

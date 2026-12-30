@@ -103,12 +103,11 @@ vendor/
 Releases are **manual** — you decide when. Two GitHub Actions (both `workflow_dispatch`):
 
 1. **Prepare release:** Actions → `Prepare release` → Run workflow (`version: auto` bumps from Conventional Commits, or `vX.Y.Z` explicit). It runs `scripts/prepare-release.mjs` and opens a PR `release/vX.Y.Z` with `package.json` + `CHANGELOG.md`.
-2. **Publish release:** after the release PR is merged to `main`, Actions → `Publish release` → Run workflow (`ref: main`, leave `version` **empty** so it reads `package.json`). It validates that `package.json` matches the release version, that the CHANGELOG entry exists and that the version is not yet on npm, stages the npm package with provenance (`npm stage publish`, authenticated via npm trusted publishing/OIDC), creates the git tag, GitHub Release (from `CHANGELOG.md`), and deploys the docs. The package stays staged (not installable) until you approve it locally with 2FA: `npm stage approve <stage-id>` (the stage id is in the workflow summary; `npm stage reject <stage-id>` discards it).
+2. **Publish release:** after the release PR is merged to `main`, Actions → `Publish release` → Run workflow (`ref: main`, leave `version` **empty** so it reads `package.json`). It validates the version and CHANGELOG, stages the npm package with provenance, creates the git tag and GitHub Release (from `CHANGELOG.md`), and deploys the docs. The npm version only becomes installable after a maintainer approves it with 2FA: `npm stage approve <stage-id>` (stage id in the workflow summary; see `docs/releasing.md`).
 
 Notes:
 
 - Dispatch **Publish release** right after merging the release PR — the tag points at the current `main` HEAD, so a PR merged in between would ship unreleased.
-- The tag, GitHub Release and docs deploy are created before npm approval; if you reject a stage, remove the tag/GitHub Release manually. See `docs/releasing.md` § Staged publishing for details.
 - Pre-releases (`X.Y.Z-rc.1`) must use an `npm_tag` other than `latest` (e.g. `rc`); the workflow blocks `latest` for them and skips the docs deploy.
 
 Local alternative (without Actions): `node scripts/prepare-release.mjs auto --dry-run` to preview, then `node scripts/prepare-release.mjs auto` + `git commit -m "chore: release vX.Y.Z"` + `gh pr create`.
