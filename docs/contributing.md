@@ -61,6 +61,7 @@ Then:
 1. Commit the updated game data (including the `_meta` patch marker)
 2. Run `npm test`
 3. Update golden values in `tests/engine.test.ts` if they changed **intentionally** (formula patch)
+4. Run `npm run test:fixtures`; if a fixture diverges after the vendor change, recapture it from the UESP editor and update `expectedStats` (see below)
 
 ## Fixture validation
 
@@ -69,6 +70,16 @@ Then:
 To debug a single build, `npm run test:build <path-to-build.json>` prints the wrapper's stats for a build in the fixture shape (`BuildInput` + `expectedStats`).
 
 > Fixtures may pin the UESP rules version they were captured with in `_meta.rulesVersion` (e.g. `"51"`). When it differs from `vendor/uesp-data/uesp-game-data.json`, the suite fails with a staleness message — regenerate the game data or recapture the build.
+
+### Refreshing stale golden fixtures
+
+When `npm run test:fixtures` fails, the error message lists the mismatched stats and a triage hint. Treat it as follows:
+
+1. **Vendor changed?** If any vendored source changed in this patch (`vendor/uesp-esochardata/`, `vendor/uesp-esolog/` or `vendor/uesp-data/uesp-game-data.json`), the golden is likely stale. Recreate the fixture build in the UESP Build Editor (same character, items, buffs, CP and skills), capture the stats the site shows, update only the changed `expectedStats` entries (and `_meta.rulesVersion` / `_meta.gameVersion` when present), and review the diff.
+2. **Vendor unchanged?** If neither the engine nor the game data changed, the divergence is a wrapper mapping bug — fix the wrapper, never the golden.
+3. Re-run `npm run test:fixtures` and `npm test`; the fixture update belongs in the same PR as the vendor change.
+
+Do not regenerate or loosen fixtures just to make a red suite green (D3).
 
 ## Releasing
 
