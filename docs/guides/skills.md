@@ -51,7 +51,9 @@ const passiveIds = [
   ...listClassPassives('Sorcerer'),
   ...listPassivesBySkillLine('Light Armor'),
   ...listPassivesBySkillLine('Undaunted'),
-].map((p) => p.abilityId);
+]
+  .filter((p) => p.rank === p.maxRank) // the catalog lists every rank — keep the highest
+  .map((p) => p.abilityId);
 
 const { stats } = calculateBuild({
   character: { /* ... */ },

@@ -47,10 +47,9 @@ Passivas **não** são aplicadas automaticamente (exceto com `autoPassives: true
 ```ts
 import { listRacialPassives, listClassPassives } from 'uesp-eso-build-wrapper';
 
-const passivas = [
-  ...listRacialPassives('Nord'),        // abilityId de cada rank
-  ...listClassPassives('Dragonknight'),
-].map((p) => p.abilityId);
+const passivas = [...listRacialPassives('Nord'), ...listClassPassives('Dragonknight')]
+  .filter((p) => p.rank === p.maxRank) // o catálogo lista todos os ranks — fique com o mais alto
+  .map((p) => p.abilityId);
 
 const { stats } = calculateBuild({
   character: { /* ... */ },
