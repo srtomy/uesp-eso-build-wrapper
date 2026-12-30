@@ -9,7 +9,7 @@ title: Buffs & Toggle Skills
 Pass the **exact names** from the UESP buff catalog via `activeBuffs`:
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   activeBuffs: ['Major Prophecy', 'Minor Slayer', 'Major Sorcery'],
 });
@@ -36,7 +36,7 @@ Each [BuffInfo](/api/interfaces/BuffInfo) tells you the buff's group, its icon a
 Toggle skills are the UESP Build Editor's toggle tab (Emperor, Alliance War ranks, AvA toggles, ...). Enable them by name:
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   toggleSkills: ['Emperor', 'Authority', 'Domination', 'Tactician'],
 });
@@ -47,7 +47,7 @@ const stats = calculateBuild({
 Some toggles stack, up to a maximum shown as `maxTimes` by [listAvailableToggleSkills()](/api/functions/listAvailableToggleSkills). Pass `{ name, count }` to set the number of stacks:
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   skillBars: { bar1: [{ skillId: 40132141 }] }, // Blood Frenzy must be slotted
   toggleSkills: [{ name: 'Blood Frenzy', count: 5 }],
@@ -67,7 +67,7 @@ Caveats, surfaced by [listAvailableToggleSkills()](/api/functions/listAvailableT
 Some set effects are themselves toggleable in the UESP editor (e.g. Ansuul's Torment's conditional damage). These use rule keys carried by a build exported from the UESP editor:
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   toggledSetBonuses: ["Ansuul's Torment"],
 });
@@ -85,7 +85,7 @@ calculateBuild({
 });
 ```
 
-The count defaults to `0`, which makes a stacking toggle contribute nothing — the same as the UESP editor, whose number input starts at 0. `stats.setToggles` exposes each applicable toggle's `minTimes`/`maxTimes`/`count` so a UI can render the input, and the value is clamped to that range.
+The count defaults to `0`, which makes a stacking toggle contribute nothing — the same as the UESP editor, whose number input starts at 0. `setToggles` exposes each applicable toggle's `minTimes`/`maxTimes`/`count` so a UI can render the input, and the value is clamped to that range.
 
 ::: warning
 `activeBuffs`, `toggleSkills`, `toggledSetBonuses` and `toggledSetBonusCounts` accept only **exact** names/keys. A typo silently enables nothing. Build your name lists from the catalog functions instead of hardcoding.

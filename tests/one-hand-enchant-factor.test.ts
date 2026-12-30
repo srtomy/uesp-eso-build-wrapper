@@ -91,7 +91,7 @@ describe('one-hand weapon enchant ×0.5 factor', () => {
     const stats = calculateBuild({
       character: CHARACTER,
       items: { MainHand1: ONE_HAND_AXE },
-    });
+    }).stats;
 
     // base 1000 + full 1335, no halving
     expect(stats.WeaponDamage).toBe(2335);

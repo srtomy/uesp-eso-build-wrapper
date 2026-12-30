@@ -575,8 +575,8 @@ export interface BuildInput {
  * The key stats as named properties, plus `raw` with all 204 computed stats
  * from the UESP engine.
  *
- * `calculateBuild()` returns a {@link CalculatedBuild} — this shape extended
- * with `setToggles`.
+ * Returned as `stats` inside the {@link BuildCalculationResult} envelope
+ * returned by `calculateBuild()`.
  *
  * Stat IDs match `g_EsoComputedStats` exactly (UESP version 49+). Percent
  * values are returned as the engine stores them (e.g. 12.5 = 12.5%).
@@ -712,11 +712,10 @@ export interface ComputedStatMeta {
 /**
  * Result of `calculateBuild()`: the computed stats plus metadata about the
  * same calculation.
- *
- * Extends {@link ComputedStats}, so consumers keep reading `stats.Health` /
- * `stats.raw` unchanged — `setToggles` is an additive field.
  */
-export interface CalculatedBuild extends ComputedStats {
+export interface BuildCalculationResult {
+  /** Computed character statistics (`Health`, `Magicka`, …, plus `raw`). */
+  stats: ComputedStats;
   /**
    * Set toggles that apply to this build: the set is equipped with enough
    * pieces and any skill/stat requirement of the rule is met.

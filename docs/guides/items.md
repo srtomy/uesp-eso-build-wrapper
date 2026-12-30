@@ -33,7 +33,7 @@ Item payloads are per level/quality variant — pass the variant that matches yo
 Map each item to an [EquipSlot](/api/type-aliases/EquipSlot):
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   items: {
     Chest: chestItem,
@@ -64,7 +64,7 @@ Set bonuses are derived automatically from the items' `setId`/`setBonus*` fields
 By default the item's own `enchantDesc` is used. To override an enchantment (e.g. simulating a different enchant choice), use `enchantOverrides`:
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   items: { Head: headItem, Hands: handsItem },
   enchantOverrides: {

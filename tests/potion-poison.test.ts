@@ -27,7 +27,7 @@ beforeAll(() => {
 
 describe('Potion and poison slots', () => {
   it('accepts a potion item and preserves its API payload', () => {
-    expect(() => calculateBuild({ character, items: { Potion: potion } })).not.toThrow();
+    expect(() => calculateBuild({ character, items: { Potion: potion } }).stats).not.toThrow();
     expect((global as any).g_EsoBuildItemData.Potion).toMatchObject(potion);
   });
 

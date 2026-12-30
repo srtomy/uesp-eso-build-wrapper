@@ -101,27 +101,30 @@ describe('subclass injection', () => {
   });
 
   it('accepts an empty subclasses object (same as omitted)', () => {
-    expect(() => calculateBuild({ character: { ...DRAGONKNIGHT, subclasses: {} } })).not.toThrow();
+    expect(
+      () => calculateBuild({ character: { ...DRAGONKNIGHT, subclasses: {} } }).stats,
+    ).not.toThrow();
     expect(subclassData()).toEqual(EMPTY_SUBCLASS_DATA);
   });
 });
 
 describe('subclass validation', () => {
   const build = (subclasses: NonNullable<BuildInput['character']['subclasses']>) =>
-    calculateBuild({ character: { ...DRAGONKNIGHT, subclasses } });
+    calculateBuild({ character: { ...DRAGONKNIGHT, subclasses } }).stats;
 
   it('rejects more than 2 subclassed slots', () => {
-    expect(() =>
-      calculateBuild({
-        character: {
-          ...DRAGONKNIGHT,
-          subclasses: {
-            slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' },
-            slot3: { fromClass: 'Nightblade', skillLine: 'Shadow' },
-            slot2: { fromClass: 'Templar', skillLine: "Dawn's Wrath" },
+    expect(
+      () =>
+        calculateBuild({
+          character: {
+            ...DRAGONKNIGHT,
+            subclasses: {
+              slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' },
+              slot3: { fromClass: 'Nightblade', skillLine: 'Shadow' },
+              slot2: { fromClass: 'Templar', skillLine: "Dawn's Wrath" },
+            },
           },
-        },
-      }),
+        }).stats,
     ).toThrow(/at most 2/i);
   });
 
@@ -132,16 +135,17 @@ describe('subclass validation', () => {
   });
 
   it('rejects the slot occupied by Class Mastery (Sorcerer slot1)', () => {
-    expect(() =>
-      calculateBuild({
-        character: {
-          race: 'High Elf',
-          class: 'Sorcerer',
-          level: 50,
-          attributes: { health: 0, magicka: 64, stamina: 0 },
-          subclasses: { slot1: { fromClass: 'Templar', skillLine: "Dawn's Wrath" } },
-        },
-      }),
+    expect(
+      () =>
+        calculateBuild({
+          character: {
+            race: 'High Elf',
+            class: 'Sorcerer',
+            level: 50,
+            attributes: { health: 0, magicka: 64, stamina: 0 },
+            subclasses: { slot1: { fromClass: 'Templar', skillLine: "Dawn's Wrath" } },
+          },
+        }).stats,
     ).toThrow(/slot 1.*Class Mastery|Class Mastery.*slot 1/i);
   });
 
@@ -188,14 +192,15 @@ describe('subclass validation', () => {
   });
 
   it('rejects an unknown character class when subclasses are given', () => {
-    expect(() =>
-      calculateBuild({
-        character: {
-          ...DRAGONKNIGHT,
-          class: 'Adventurer',
-          subclasses: { slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' } },
-        },
-      }),
+    expect(
+      () =>
+        calculateBuild({
+          character: {
+            ...DRAGONKNIGHT,
+            class: 'Adventurer',
+            subclasses: { slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' } },
+          },
+        }).stats,
     ).toThrow(/class/i);
   });
 });

@@ -263,8 +263,8 @@ describe('skill infrastructure', () => {
   });
 
   it('empty passiveSkills does not crash and returns the same stats as without the field', () => {
-    const without = calculateBuild({ character: CHAR });
-    const withEmpty = calculateBuild({ character: CHAR, passiveSkills: [] });
+    const without = calculateBuild({ character: CHAR }).stats;
+    const withEmpty = calculateBuild({ character: CHAR, passiveSkills: [] }).stats;
     expect(withEmpty.Magicka).toBe(without.Magicka);
     expect(withEmpty.PhysicalResist).toBe(without.PhysicalResist);
   });
@@ -275,22 +275,22 @@ describe('skill infrastructure', () => {
 // ---------------------------------------------------------------------------
 describe('Light Armor — Spell Warding (SpellResist per piece, real items)', () => {
   it('rank 1: 7 light pieces → delta +2541 SpellResist (363 × 7)', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: SEVEN_LIGHT,
       passiveSkills: [29663],
-    });
+    }).stats;
     expect(withPassive.SpellResist - base.SpellResist).toBe(363 * 7);
   });
 
   it('rank 2: 7 light pieces → delta +5082 SpellResist (726 × 7)', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: SEVEN_LIGHT,
       passiveSkills: [45559],
-    });
+    }).stats;
     expect(withPassive.SpellResist - base.SpellResist).toBe(726 * 7);
   });
 
@@ -301,34 +301,34 @@ describe('Light Armor — Spell Warding (SpellResist per piece, real items)', ()
       character: CHAR,
       items: SEVEN_LIGHT,
       passiveSkills: [45559],
-    });
+    }).stats;
     expect(withPassive.SpellResist).toBe(12583);
   });
 
   it('does not affect PhysicalResist', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: SEVEN_LIGHT,
       passiveSkills: [45559],
-    });
+    }).stats;
     expect(withPassive.PhysicalResist).toBe(base.PhysicalResist);
   });
 
   it('scales with piece count: 3 light → delta +2178 (726 × 3)', () => {
     const threeLight = { Chest: LIGHT.Chest, Legs: LIGHT.Legs, Hands: LIGHT.Hands };
-    const base = calculateBuild({ character: CHAR, items: threeLight });
+    const base = calculateBuild({ character: CHAR, items: threeLight }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: threeLight,
       passiveSkills: [45559],
-    });
+    }).stats;
     expect(withPassive.SpellResist - base.SpellResist).toBe(726 * 3);
   });
 
   it('no armor equipped → passive does not apply (factor = 0)', () => {
-    const base = calculateBuild({ character: CHAR });
-    const withPassive = calculateBuild({ character: CHAR, passiveSkills: [45559] });
+    const base = calculateBuild({ character: CHAR }).stats;
+    const withPassive = calculateBuild({ character: CHAR, passiveSkills: [45559] }).stats;
     expect(withPassive.SpellResist).toBe(base.SpellResist);
   });
 });
@@ -338,32 +338,32 @@ describe('Light Armor — Spell Warding (SpellResist per piece, real items)', ()
 // ---------------------------------------------------------------------------
 describe('Light Armor — Evocation (MagickaRegen % per piece, real items)', () => {
   it('rank 1: 7 light pieces → MagickaRegen rises ~14% (2% × 7)', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: SEVEN_LIGHT,
       passiveSkills: [29665],
-    });
+    }).stats;
     expect(withPassive.MagickaRegen / base.MagickaRegen).toBeCloseTo(1.14, 1);
   });
 
   it('rank 2: 7 light pieces → MagickaRegen rises ~28% (4% × 7)', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: SEVEN_LIGHT,
       passiveSkills: [45557],
-    });
+    }).stats;
     expect(withPassive.MagickaRegen / base.MagickaRegen).toBeCloseTo(1.28, 1);
   });
 
   it('does not affect SpellDamage', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: SEVEN_LIGHT,
       passiveSkills: [45557],
-    });
+    }).stats;
     expect(withPassive.SpellDamage).toBe(base.SpellDamage);
   });
 });
@@ -380,12 +380,12 @@ describe('Heavy Armor — Resolve (PhysResist + SpellResist per piece)', () => {
   ])(
     'rank $rank: 7 heavy pieces → delta +$delta PhysResist and SpellResist ($perPiece × 7)',
     ({ skillId, delta }) => {
-      const base = calculateBuild({ character: CHAR, items: SEVEN_HEAVY });
+      const base = calculateBuild({ character: CHAR, items: SEVEN_HEAVY }).stats;
       const withPassive = calculateBuild({
         character: CHAR,
         items: SEVEN_HEAVY,
         passiveSkills: [skillId],
-      });
+      }).stats;
       expect(withPassive.PhysicalResist - base.PhysicalResist).toBe(delta);
       expect(withPassive.SpellResist - base.SpellResist).toBe(delta);
     },
@@ -393,18 +393,18 @@ describe('Heavy Armor — Resolve (PhysResist + SpellResist per piece)', () => {
 
   it('scales with piece count: 3 heavy → delta +1029 (343 × 3)', () => {
     const threeHeavy = { Head: HEAVY.Head, Chest: HEAVY.Chest, Legs: HEAVY.Legs };
-    const base = calculateBuild({ character: CHAR, items: threeHeavy });
+    const base = calculateBuild({ character: CHAR, items: threeHeavy }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: threeHeavy,
       passiveSkills: [45533],
-    });
+    }).stats;
     expect(withPassive.PhysicalResist - base.PhysicalResist).toBe(343 * 3);
   });
 
   it('no armor equipped → passive does not apply (factor = 0)', () => {
-    const base = calculateBuild({ character: CHAR });
-    const withPassive = calculateBuild({ character: CHAR, passiveSkills: [45533] });
+    const base = calculateBuild({ character: CHAR }).stats;
+    const withPassive = calculateBuild({ character: CHAR, passiveSkills: [45533] }).stats;
     expect(withPassive.PhysicalResist).toBe(base.PhysicalResist);
     expect(withPassive.SpellResist).toBe(base.SpellResist);
   });
@@ -425,12 +425,12 @@ describe('multiple simultaneous passives', () => {
       Hands: LIGHT.Hands,
       Feet: LIGHT.Feet,
     };
-    const base = calculateBuild({ character: CHAR, items: mixedItems });
+    const base = calculateBuild({ character: CHAR, items: mixedItems }).stats;
     const withBoth = calculateBuild({
       character: CHAR,
       items: mixedItems,
       passiveSkills: [45533, 45559], // Resolve r3 + Spell Warding r2
-    });
+    }).stats;
     // Resolve: 343 × 4 heavy = +1372 (PhysResist and SpellResist)
     // Spell Warding: 726 × 3 light = +2178 (SpellResist only)
     expect(withBoth.PhysicalResist - base.PhysicalResist).toBe(343 * 4);
@@ -438,9 +438,17 @@ describe('multiple simultaneous passives', () => {
   });
 
   it('passives of different ranks do not stack — only the given one is applied', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_HEAVY });
-    const rank1 = calculateBuild({ character: CHAR, items: SEVEN_HEAVY, passiveSkills: [29825] });
-    const rank3 = calculateBuild({ character: CHAR, items: SEVEN_HEAVY, passiveSkills: [45533] });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_HEAVY }).stats;
+    const rank1 = calculateBuild({
+      character: CHAR,
+      items: SEVEN_HEAVY,
+      passiveSkills: [29825],
+    }).stats;
+    const rank3 = calculateBuild({
+      character: CHAR,
+      items: SEVEN_HEAVY,
+      passiveSkills: [45533],
+    }).stats;
     expect(rank1.PhysicalResist - base.PhysicalResist).toBe(114 * 7);
     expect(rank3.PhysicalResist - base.PhysicalResist).toBe(343 * 7);
   });
@@ -459,23 +467,23 @@ describe('multiple simultaneous passives', () => {
 // ---------------------------------------------------------------------------
 describe('Medium Armor — Agility (Spell/WeaponDamage % per piece)', () => {
   it('rank 1: 7 medium pieces → SpellDamage +70 and WeaponDamage +70 (1% × 7)', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_MEDIUM });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_MEDIUM }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: SEVEN_MEDIUM,
       passiveSkills: [29686],
-    });
+    }).stats;
     expect(withPassive.SpellDamage - base.SpellDamage).toBe(70);
     expect(withPassive.WeaponDamage - base.WeaponDamage).toBe(70);
   });
 
   it('rank 2: 7 medium pieces → SpellDamage +140 and WeaponDamage +140 (2% × 7)', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_MEDIUM });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_MEDIUM }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: SEVEN_MEDIUM,
       passiveSkills: [45572],
-    });
+    }).stats;
     expect(withPassive.SpellDamage - base.SpellDamage).toBe(140);
     expect(withPassive.WeaponDamage - base.WeaponDamage).toBe(140);
   });
@@ -486,18 +494,18 @@ describe('Medium Armor — Agility (Spell/WeaponDamage % per piece)', () => {
       Legs: SEVEN_MEDIUM.Legs,
       Hands: SEVEN_MEDIUM.Hands,
     };
-    const base = calculateBuild({ character: CHAR, items: threeItems });
+    const base = calculateBuild({ character: CHAR, items: threeItems }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: threeItems,
       passiveSkills: [45572],
-    });
+    }).stats;
     expect(withPassive.SpellDamage - base.SpellDamage).toBe(60);
   });
 
   it('no armor equipped → passive does not apply (factor = 0)', () => {
-    const base = calculateBuild({ character: CHAR });
-    const withPassive = calculateBuild({ character: CHAR, passiveSkills: [45572] });
+    const base = calculateBuild({ character: CHAR }).stats;
+    const withPassive = calculateBuild({ character: CHAR, passiveSkills: [45572] }).stats;
     expect(withPassive.SpellDamage).toBe(base.SpellDamage);
   });
 });
@@ -515,30 +523,30 @@ describe('Medium Armor — Agility (Spell/WeaponDamage % per piece)', () => {
 // ---------------------------------------------------------------------------
 describe('Medium Armor Bonuses — SneakCost and SprintCost (via raw)', () => {
   it('7 medium pieces → SneakCost drops from 133 to 87 (−5% × 7 pieces)', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_MEDIUM });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_MEDIUM }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: SEVEN_MEDIUM,
       passiveSkills: [150181],
-    });
+    }).stats;
     expect(withPassive.raw.SneakCost).toBe(87);
     expect(withPassive.raw.SneakCost - base.raw.SneakCost).toBe(-46);
   });
 
   it('7 medium pieces → SprintCost drops from 500 to 460 (−1% × 7 pieces)', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_MEDIUM });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_MEDIUM }).stats;
     const withPassive = calculateBuild({
       character: CHAR,
       items: SEVEN_MEDIUM,
       passiveSkills: [150181],
-    });
+    }).stats;
     expect(withPassive.raw.SprintCost).toBe(460);
     expect(withPassive.raw.SprintCost - base.raw.SprintCost).toBe(-40);
   });
 
   it('no armor equipped → no reduction (ArmorMedium factor = 0)', () => {
-    const base = calculateBuild({ character: CHAR });
-    const withPassive = calculateBuild({ character: CHAR, passiveSkills: [150181] });
+    const base = calculateBuild({ character: CHAR }).stats;
+    const withPassive = calculateBuild({ character: CHAR, passiveSkills: [150181] }).stats;
     expect(withPassive.raw.SneakCost).toBe(base.raw.SneakCost);
     expect(withPassive.raw.SprintCost).toBe(base.raw.SprintCost);
   });
@@ -549,25 +557,25 @@ describe('Medium Armor Bonuses — SneakCost and SprintCost (via raw)', () => {
 // ---------------------------------------------------------------------------
 describe('passiveSkills — no bleed-through between calls', () => {
   it('call without passiveSkills after a call with a passive keeps no effect', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT }).stats;
     calculateBuild({ character: CHAR, items: SEVEN_LIGHT, passiveSkills: [45559] }); // Spell Warding r2
-    const clean = calculateBuild({ character: CHAR, items: SEVEN_LIGHT });
+    const clean = calculateBuild({ character: CHAR, items: SEVEN_LIGHT }).stats;
     expect(clean.SpellResist).toBe(base.SpellResist);
   });
 
   it('a different passive on the next call does not stack with the previous one', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT }).stats;
     calculateBuild({ character: CHAR, items: SEVEN_LIGHT, passiveSkills: [45559] }); // Spell Warding r2
     const onlyWarding = calculateBuild({
       character: CHAR,
       items: SEVEN_LIGHT,
       passiveSkills: [45559],
-    });
+    }).stats;
     const onlyEvocation = calculateBuild({
       character: CHAR,
       items: SEVEN_LIGHT,
       passiveSkills: [45557],
-    }); // Evocation r2
+    }).stats; // Evocation r2
     // Evocation SpellResist must equal the base (Evocation does not affect SpellResist)
     expect(onlyEvocation.SpellResist).toBe(base.SpellResist);
     // Warding must still apply correctly
@@ -636,29 +644,33 @@ describe('autoInherentPassives — inherent passives baseline', () => {
   });
 
   it("does not apply another race's free passive (Argonian Amphibian → SwimSpeed)", () => {
-    const base = calculateBuild({ character: CHAR });
-    const on = calculateBuild({ character: CHAR, autoInherentPassives: true });
+    const base = calculateBuild({ character: CHAR }).stats;
+    const on = calculateBuild({ character: CHAR, autoInherentPassives: true }).stats;
     expect(on.raw.SwimSpeed).toBe(base.raw.SwimSpeed);
   });
 
   it('default (off) does not apply the baseline', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_MEDIUM });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_MEDIUM }).stats;
     const off = calculateBuild({
       character: CHAR,
       items: SEVEN_MEDIUM,
       autoInherentPassives: false,
-    });
+    }).stats;
     expect(off.raw.SneakCost).toBe(base.raw.SneakCost);
     expect(off.raw.SprintCost).toBe(base.raw.SprintCost);
   });
 
   it('7 medium pieces → SneakCost 87 / SprintCost 460 (same as explicit 150181)', () => {
-    const on = calculateBuild({ character: CHAR, items: SEVEN_MEDIUM, autoInherentPassives: true });
+    const on = calculateBuild({
+      character: CHAR,
+      items: SEVEN_MEDIUM,
+      autoInherentPassives: true,
+    }).stats;
     const explicit = calculateBuild({
       character: CHAR,
       items: SEVEN_MEDIUM,
       passiveSkills: [150181],
-    });
+    }).stats;
     expect(on.raw.SneakCost).toBe(87);
     expect(on.raw.SprintCost).toBe(460);
     expect(on.raw.SneakCost).toBe(explicit.raw.SneakCost);
@@ -666,16 +678,20 @@ describe('autoInherentPassives — inherent passives baseline', () => {
   });
 
   it('no armor → armor-gated stats unchanged', () => {
-    const base = calculateBuild({ character: CHAR });
-    const on = calculateBuild({ character: CHAR, autoInherentPassives: true });
+    const base = calculateBuild({ character: CHAR }).stats;
+    const on = calculateBuild({ character: CHAR, autoInherentPassives: true }).stats;
     for (const stat of ['BashCost', 'BlockCost', 'BreakFreeCost', 'SneakRange', 'SprintSpeed']) {
       expect(on.raw[stat]).toBe(base.raw[stat]);
     }
   });
 
   it('light armor → Bash/Block/BreakFree react to the baseline', () => {
-    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT });
-    const on = calculateBuild({ character: CHAR, items: SEVEN_LIGHT, autoInherentPassives: true });
+    const base = calculateBuild({ character: CHAR, items: SEVEN_LIGHT }).stats;
+    const on = calculateBuild({
+      character: CHAR,
+      items: SEVEN_LIGHT,
+      autoInherentPassives: true,
+    }).stats;
     expect(on.raw.BashCost).toBeLessThan(base.raw.BashCost);
     expect(on.raw.BlockCost).toBeGreaterThan(base.raw.BlockCost);
     expect(on.raw.BreakFreeCost).toBeLessThan(base.raw.BreakFreeCost);
@@ -686,13 +702,13 @@ describe('autoInherentPassives — inherent passives baseline', () => {
       character: CHAR,
       items: SEVEN_LIGHT,
       passiveSkills: [150181, 150185, 152778],
-    });
+    }).stats;
     const on = calculateBuild({
       character: CHAR,
       items: SEVEN_LIGHT,
       autoInherentPassives: true,
       passiveSkills: [150181, 150185, 152778],
-    });
+    }).stats;
     expect(on.raw.BashCost).toBe(explicit.raw.BashCost);
     expect(on.raw.SneakCost).toBe(explicit.raw.SneakCost);
     expect(on.raw.BlockCost).toBe(explicit.raw.BlockCost);

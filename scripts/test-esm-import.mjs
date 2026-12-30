@@ -45,9 +45,13 @@ if (!data._meta?.gameVersion) {
   process.exitCode = 1;
 }
 
-const stats = m.calculateBuild({
+const { stats, setToggles } = m.calculateBuild({
   character: { race: 'High Elf', class: 'Sorcerer', level: 50, attributes: { health: 0, magicka: 64, stamina: 0 } },
 });
+if (!Array.isArray(setToggles) || setToggles.length !== 0) {
+  console.error('[smoke] calculateBuild(): expected an empty setToggles array');
+  process.exitCode = 1;
+}
 
 const expected = { Health: 16000, Magicka: 19104, Stamina: 12000 };
 for (const [k, v] of Object.entries(expected)) {
@@ -100,9 +104,13 @@ if (!data._meta?.gameVersion) {
 // covered by tests/init-engine-with.test.ts).
 m.initEsoEngineFromData();
 
-const stats = m.calculateBuild({
+const { stats, setToggles } = m.calculateBuild({
   character: { race: 'High Elf', class: 'Sorcerer', level: 50, attributes: { health: 0, magicka: 64, stamina: 0 } },
 });
+if (!Array.isArray(setToggles) || setToggles.length !== 0) {
+  console.error('[smoke] calculateBuild(): expected an empty setToggles array');
+  process.exitCode = 1;
+}
 
 const expected = { Health: 16000, Magicka: 19104, Stamina: 12000 };
 for (const [k, v] of Object.entries(expected)) {

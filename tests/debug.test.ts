@@ -15,7 +15,7 @@ beforeAll(() => {
 
 describe('debugBuild', () => {
   it('returns the same computed stats as calculateBuild', () => {
-    const regular = calculateBuild({ character: CHARACTER });
+    const regular = calculateBuild({ character: CHARACTER }).stats;
     const debug = debugBuild({ character: CHARACTER });
 
     expect(debug.computedStats).toEqual(regular.raw);
