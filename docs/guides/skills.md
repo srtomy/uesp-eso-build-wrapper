@@ -9,7 +9,7 @@ title: Skills & Passives
 Slotted skills matter even though this library computes stats, not damage rotations: the engine uses the active bar to decide **conditional effects** — skill-line passives (e.g. Destruction Staff passives only apply with a staff skill slotted) and conditional set bonuses.
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   skillBars: {
     bar1: [
@@ -53,7 +53,7 @@ const passiveIds = [
   ...listPassivesBySkillLine('Undaunted'),
 ].map((p) => p.abilityId);
 
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   passiveSkills: passiveIds,
 });
@@ -66,7 +66,7 @@ Each passive's effect is applied by the engine by matching its description text 
 `autoPassives: true` mirrors the UESP "Auto Purchase Racial Passives" checkbox: it injects the **highest-rank passives for the selected race** automatically.
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { race: 'High Elf', /* ... */ },
   autoPassives: true,
 });
@@ -81,7 +81,7 @@ Light/Medium/Heavy Armor Bonuses and Penalties, racial, craft, and a few free ac
 `autoInherentPassives: true` mirrors that: the engine applies them on top of `passiveSkills`.
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   items: equippedItems,
   autoInherentPassives: true,
@@ -98,7 +98,7 @@ A character can replace up to **2 of its 3** class skill lines with lines from o
 ```ts
 import { calculateBuild } from 'uesp-eso-build-wrapper';
 
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: {
     race: 'Dark Elf',
     class: 'Dragonknight',

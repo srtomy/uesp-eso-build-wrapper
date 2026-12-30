@@ -45,7 +45,7 @@ O artefato cru também é exportado no subpath `./vendor/uesp-data/uesp-game-dat
 ```ts
 import { calculateBuild } from 'uesp-eso-build-wrapper';
 
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: {
     race: 'High Elf',
     class: 'Sorcerer',
@@ -60,7 +60,7 @@ console.log(stats.MagickaRegen); // 514
 console.log(stats.SpellDamage);  // 1000
 ```
 
-O objeto de resultado também traz `stats.raw` — todos os 204 stats num record simples. Veja [Lendo o Resultado](/pt/output).
+`calculateBuild()` retorna `{ stats, setToggles }`; `stats.raw` traz todos os 204 stats num record simples. Veja [Lendo o Resultado](/pt/output).
 
 ## Próximos passos
 

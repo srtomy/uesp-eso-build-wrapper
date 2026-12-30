@@ -4,10 +4,10 @@ title: Lendo o Resultado
 
 # Lendo o Resultado
 
-`calculateBuild()` retorna um objeto [`CalculatedBuild`](/api/interfaces/CalculatedBuild) — os stats computados mais `setToggles`.
+`calculateBuild()` retorna um envelope [`BuildCalculationResult`](/api/interfaces/BuildCalculationResult) — `{ stats, setToggles }`. `stats` é o objeto [`ComputedStats`](/api/interfaces/ComputedStats) (stats nomeados mais `raw`).
 
 ```ts
-const stats = calculateBuild({ character: { /* ... */ } });
+const { stats, setToggles } = calculateBuild({ character: { /* ... */ } });
 ```
 
 ## Stats nomeados
@@ -70,7 +70,7 @@ Cada entrada é um [`ComputedStatMeta`](/pt/api/interfaces/ComputedStatMeta):
 
 As entradas vêm na ordem de exibição do motor: categoria por categoria, depois `idx` crescente dentro de cada categoria. Requer `initEsoEngineFromData()`.
 
-## Toggles de set aplicáveis: `stats.setToggles`
+## Toggles de set aplicáveis: `setToggles`
 
 Alguns bônus de set têm condição que o motor não consegue inferir (ex. "após interromper um inimigo", "fora de combate"). A UESP Build Editor os expõe como checkboxes manuais. O `calculateBuild()` informa quais se aplicam à build atual:
 

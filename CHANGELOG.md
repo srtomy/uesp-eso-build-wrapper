@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** `calculateBuild()` now returns a `BuildCalculationResult` envelope `{ stats, setToggles }` — the computed stats live on `result.stats` (with `raw` inside) instead of the top-level return; the `CalculatedBuild` type was replaced by `BuildCalculationResult`.
 - **BREAKING:** requires Node.js >= 26 (Lithium LTS); `engines`, CI workflows, test matrix and EN/PT docs moved from Node 24 to Node 26.
 
 ## [0.10.0] — 2026-12-27

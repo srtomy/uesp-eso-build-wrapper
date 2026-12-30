@@ -46,7 +46,7 @@ describe('calculateBuild properties', () => {
               level,
               attributes: { health: 0, magicka, stamina: 0 },
             },
-          });
+          }).stats;
 
           for (const value of [stats.Health, stats.Magicka, stats.Stamina, stats.SpellDamage]) {
             expect(Number.isFinite(value)).toBe(true);
@@ -68,8 +68,8 @@ describe('calculateBuild properties', () => {
           level: 50,
           attributes: { health: 0, magicka: 64, stamina: 0 },
         };
-        expect(calculateBuild({ character }).raw).toEqual(
-          calculateBuild({ character, items: {} }).raw,
+        expect(calculateBuild({ character }).stats.raw).toEqual(
+          calculateBuild({ character, items: {} }).stats.raw,
         );
       }),
       { numRuns: 15 },

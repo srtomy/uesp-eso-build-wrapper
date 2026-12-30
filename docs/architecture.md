@@ -61,7 +61,7 @@ Because the engine was never designed as a Node.js library. The wrapper's `env-s
 ## Calculating a build
 
 ```ts
-const result = calculateBuild(buildInput);
+const { stats, setToggles } = calculateBuild(buildInput);
 ```
 
 ```text
@@ -73,7 +73,7 @@ UpdateEsoComputedStatsList_Real(null, true)  — the engine's own entry point
     ↓
 g_EsoComputedStats (every stat's .value updated in place)
     ↓
-CalculatedBuild (named keys + raw record with all 204 stats + setToggles)
+BuildCalculationResult ({ stats: named keys + raw record with all 204 stats, setToggles })
 ```
 
 `debugBuild(input)` runs the same calculation and additionally returns every input value per category and which source contributed each stat — a diagnostic tool for investigating discrepancies, not a production path.

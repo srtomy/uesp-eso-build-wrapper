@@ -61,7 +61,7 @@ const result1 = calculateBuild({
     level: 50,
     attributes: { health: 0, magicka: 64, stamina: 0 },
   },
-});
+}).stats;
 
 // Expected values (real UESP v49 formulas):
 // Health  = (300*50 + 1000) * 1 = 16000 (no points in health)
@@ -92,7 +92,7 @@ const result2 = calculateBuild({
   items: {
     Legs: exampleLegItem,
   },
-});
+}).stats;
 
 console.log('Health:     ', result2.Health);
 console.log('Magicka:    ', result2.Magicka);
@@ -124,7 +124,7 @@ const result3 = calculateBuild({
   items: {
     Chest: heavyChest,
   },
-});
+}).stats;
 
 // Health = (300*50 + 1000 + 122*64) * 1 = 16000 + 7808 = 23808
 console.log('Health:      ', result3.Health, ' (expected: 23808)');

@@ -10,7 +10,7 @@ Champion Points have two pieces:
 2. `championPointNodes` — the **distribution**: which nodes have points and how many.
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: {
     /* ... */
     championPoints: 160,

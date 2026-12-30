@@ -63,7 +63,7 @@ import { initEsoEngineFromData, calculateBuild } from 'uesp-eso-build-wrapper';
 
 initEsoEngineFromData(); // uma vez por processo — usa os dados embarcados
 
-const stats = calculateBuild({
+const { stats, setToggles } = calculateBuild({
   character: {
     race: 'High Elf',
     class: 'Sorcerer',
@@ -75,7 +75,7 @@ const stats = calculateBuild({
 console.log(stats.Health);       // 16000
 console.log(stats.Magicka);      // 19104
 console.log(stats.SpellDamage);  // 1000
-console.log(stats.setToggles);   // [] — set toggles que se aplicam a este build
+console.log(setToggles);         // [] — set toggles que se aplicam a este build
 ```
 
 Para fixar ou patchear os dados, passe o seu próprio artefato — `loadInitData()` devolve o JSON embarcado (útil para conferir o `_meta` antes), ou forneça um `UespInitData` já parseado de onde quiser:
@@ -89,7 +89,7 @@ initEsoEngineFromData({ initData: loadInitData() });
 ## Como funciona
 
 1. `initEsoEngineFromData()` prepara globals de browser, semeia o motor com os dados do jogo (embarcados por padrão) e executa os scripts vendored da UESP via `vm.runInThisContext` — uma vez por processo.
-2. `calculateBuild(input)` escreve sua build no estado do motor, roda o próprio `UpdateEsoComputedStatsList_Real()` do motor e lê os resultados de `g_EsoComputedStats` num objeto tipado `ComputedStats`.
+2. `calculateBuild(input)` escreve sua build no estado do motor, roda o próprio `UpdateEsoComputedStatsList_Real()` do motor e devolve um envelope tipado `BuildCalculationResult`: `{ stats, setToggles }` (`stats` é `ComputedStats`, com chaves nomeadas e `raw`).
 
 Detalhes: [Arquitetura](https://srtomy.github.io/uesp-eso-build-wrapper/pt/architecture) · [Primeiros Passos](https://srtomy.github.io/uesp-eso-build-wrapper/pt/getting-started) · [Lendo o Resultado](https://srtomy.github.io/uesp-eso-build-wrapper/pt/output).
 
