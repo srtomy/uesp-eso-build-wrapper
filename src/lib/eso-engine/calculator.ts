@@ -997,30 +997,30 @@ export function listAvailableToggleSkills(): ToggleSkillInfo[] {
  */
 export function listComputedStatMeta(): ComputedStatMeta[] {
   const stats = engineGlobals().g_EsoComputedStats;
-  if (!stats || typeof stats !== 'object') return [];
+  if (!stats) return [];
 
   // The engine data lists stats in UESP display order: category by category,
   // ascending `idx` inside each category. Keep that order explicitly (stable
   // sort) so the catalog stays deterministic even if the data is shuffled.
   const categoryOrder = new Map<string, number>();
-  for (const entry of Object.values(stats)) {
-    const category = entry?.category ?? '';
-    if (!categoryOrder.has(category)) categoryOrder.set(category, categoryOrder.size);
+  const entries = Object.entries(stats);
+  for (const [, entry] of entries) {
+    if (!categoryOrder.has(entry.category)) categoryOrder.set(entry.category, categoryOrder.size);
   }
 
-  return Object.entries(stats)
-    .filter(([, entry]) => entry && typeof entry === 'object')
+  return entries
     .map(([statId, entry]) => ({
-      statId: entry.statId ?? statId,
-      title: entry.title ?? statId,
-      display: entry.display ?? '',
-      category: entry.category ?? '',
-      idx: Number(entry.idx ?? 0),
-      suffix: entry.suffix ?? '',
+      statId,
+      title: entry.title,
+      display: entry.display,
+      category: entry.category,
+      idx: Number(entry.idx),
+      suffix: entry.suffix,
     }))
     .sort((a, b) => {
+      // Every category came from `entries` above, so both lookups are defined.
       const byCategory =
-        (categoryOrder.get(a.category) ?? 0) - (categoryOrder.get(b.category) ?? 0);
+        (categoryOrder.get(a.category) as number) - (categoryOrder.get(b.category) as number);
       return byCategory !== 0 ? byCategory : a.idx - b.idx;
     });
 }

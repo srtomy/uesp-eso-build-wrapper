@@ -21,17 +21,17 @@ export interface EngineStatEntry {
   value: number;
   preCapValue: number;
   /** Stat ID — mirrors the `g_EsoComputedStats` key. */
-  statId?: string;
+  statId: string;
   /** UESP display label. Ex: "Damage Done" */
-  title?: string;
+  title: string;
   /** UESP display format. Ex: "%", "%2", "round2", "resist", "" */
-  display?: string;
+  display: string;
   /** Engine category. Ex: "basic", "damagedone" */
-  category?: string;
+  category: string;
   /** Position within the category's display list (stored as a string in the JSON). */
-  idx?: string | number;
+  idx: string | number;
   /** Display suffix, when present. Ex: " secs" */
-  suffix?: string;
+  suffix: string;
 }
 
 /** One effect entry in a buff's `effects` array. */

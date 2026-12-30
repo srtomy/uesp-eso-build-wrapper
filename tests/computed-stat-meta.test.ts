@@ -95,4 +95,15 @@ describe('listComputedStatMeta', () => {
     expect(meta.find((m) => m.statId === 'ResurrectTime')?.suffix).toBe(' secs');
     expect(meta.find((m) => m.statId === 'RunSpeed')?.suffix).toBe(' m/s');
   });
+
+  it('returns an empty list before the engine is initialized', () => {
+    const g = globalThis as any;
+    const original = g.g_EsoComputedStats;
+    g.g_EsoComputedStats = undefined;
+    try {
+      expect(listComputedStatMeta()).toEqual([]);
+    } finally {
+      g.g_EsoComputedStats = original;
+    }
+  });
 });
