@@ -190,8 +190,9 @@ export interface UespEngineGlobals {
     {
       raceType?: string;
       isPassive?: string;
-      classType?: string;
-      skillLine?: string;
+      /** Class name for class skills; empty string for every other skill group. */
+      classType: string;
+      skillLine: string;
       skillTypeName?: string;
     }
   >;

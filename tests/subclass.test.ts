@@ -157,6 +157,15 @@ describe('subclass validation', () => {
     );
   });
 
+  it('rejects non-class skill groups as fromClass (Weapon, Guild, ...)', () => {
+    expect(() => build({ slot1: { fromClass: 'Weapon', skillLine: 'Bow' } })).toThrow(
+      /unknown class/i,
+    );
+    expect(() => build({ slot1: { fromClass: 'Guild', skillLine: 'Mages Guild' } })).toThrow(
+      /unknown class/i,
+    );
+  });
+
   it('rejects a skill line that does not belong to fromClass', () => {
     expect(() => build({ slot1: { fromClass: 'Sorcerer', skillLine: 'Shadow' } })).toThrow(
       /does not belong/i,
@@ -226,6 +235,12 @@ describe('listClassSkillLines', () => {
 
   it('returns an empty list for an unknown class', () => {
     expect(listClassSkillLines('Adventurer')).toEqual([]);
+  });
+
+  it('only accepts class skill groups, not Weapon/Armor/World/Guild/...', () => {
+    for (const group of ['Weapon', 'Armor', 'World', 'Guild', 'Alliance War', 'Racial', 'Craft']) {
+      expect(listClassSkillLines(group)).toEqual([]);
+    }
   });
 });
 

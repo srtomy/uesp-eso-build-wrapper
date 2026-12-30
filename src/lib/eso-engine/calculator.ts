@@ -1015,11 +1015,10 @@ function classSkillLineOrder(className: string): string[] {
   if (!skills || typeof skills !== 'object') return [];
   const lines = new Set<string>();
   for (const skill of Object.values(skills)) {
-    const typeName = skill?.skillTypeName ?? '';
-    const sep = typeName.indexOf('::');
-    if (sep > 0 && typeName.slice(0, sep) === className) {
-      lines.add(typeName.slice(sep + 2));
-    }
+    // Only class skill entries carry `classType`; non-class categories (Weapon,
+    // Armor, World, Guild, Alliance War, Racial, Craft) have it empty — matching
+    // `skillTypeName` instead would accept 'Weapon::Bow' etc. as a class.
+    if (skill.classType === className) lines.add(skill.skillLine);
   }
   // Default sort compares UTF-16 code units (same order as strcmp for ASCII) —
   // do NOT use localeCompare here.
