@@ -15,16 +15,14 @@ single job has been split into the parallel jobs detailed in §2.
 
 - `checkout` uses `submodules: recursive` where the vendored engine is needed (`test`, `package`).
 - Install is `npm ci --ignore-scripts` everywhere.
-- `lint`, `typecheck`, `build`, `package`, `security` and `docs-build` run on **Node 22.x**;
-  only the `test` matrix runs **24.x** (the minimum supported line).
-- `build` also asserts there is no `dist/` drift.
+- All jobs run on **Node 26.x** (the `engines` floor; latest LTS, Lithium).
+- `build` verifies the build succeeds (`dist/` is gitignored; `package` validates the output).
 - `test` runs with coverage and uploads it (workflow artifact + Codecov; SonarCloud is the merge gate).
 - Other workflows: `pr-title.yml` (Conventional Commits), `sonar.yml`, `codeql.yml`,
   `prepare-release.yml`, `publish-release.yml`.
 
-**Remaining gap:** branch protection with the required checks (§3) is a repository setting —
-verify it matches the list. The `engines` floor is Node 24 while most jobs run 22.x; aligning
-them is worth a follow-up.
+**Repository setting:** branch protection with the required checks (§3) lives in GitHub
+settings, not in the workflow files.
 
 ## 2. Job layout: parallel jobs, fail-fast
 
@@ -35,9 +33,9 @@ concern has its own required check name:
 |---|---|
 | `lint` | `npm run lint && npm run format:check` |
 | `typecheck` | `tsc --noEmit -p tsconfig.json` |
-| `test` | `npm test` (Node 24.x, latest LTS; the job runs with coverage) |
+| `test` | `npm test` (Node 26.x, latest LTS; the job runs with coverage) |
 | `build` | `npm run build` |
-| `package` | `npm run build && publint && attw --pack . && npm publish --dry-run` |
+| `package` | `npm run build && publint && attw --pack . && npm pack --dry-run` |
 | `security` | `npm audit --audit-level=high` |
 
 Hygiene for every job:
@@ -57,7 +55,7 @@ Hygiene for every job:
 Repository **Settings → Branches → Add rule** for `main`:
 
 - **Require a pull request before merging**
-- **Require status checks to pass**: `lint`, `typecheck`, `test (24.x)`,
+- **Require status checks to pass**: `lint`, `typecheck`, `test (26.x)`,
   `build`, `package`, `security`, `docs-build`, `pr-title`,
   `SonarCloud Code Analysis`
 - **Require branches to be up to date before merging**
@@ -86,12 +84,14 @@ because the package is ESM-only and has a curated `files` allowlist
   across `node10`/`node16`/`bundler` resolution. The package is ESM-only
   (`exports["."]` → `{ types, default }`), so attw's `node16 (from CJS)` leg
   flags `cjs-resolves-to-esm`; that rule is ignored because attw models
-  Node 16 semantics, while `engines >= 24` resolves `require(esm)` natively
+  Node 16 semantics, while `engines >= 26` resolves `require(esm)` natively
 - **`npm run test:esm`** — packs the tarball, installs it into a clean project
   and imports `uesp-eso-build-wrapper` from both ESM (`import`) and CJS
   (`require(esm)`), initializing the engine with the vendored game data
-- **`npm publish --dry-run`** — shows exactly which files would ship (verifies
-  `vendor/` files, `LICENSE`, `THIRD_PARTY_NOTICES` are included)
+- **`npm pack --dry-run`** — shows exactly which files would ship (verifies
+  `vendor/` files, `LICENSE`, `THIRD_PARTY_NOTICES` are included). Unlike
+  `npm publish --dry-run`, it does not refuse when the current version is
+  already on the registry.
 
 First run of these tools (2026-08) caught real packaging issues, fixed in the
 same PR: `exports["."].types` was not the first condition (order-sensitive for

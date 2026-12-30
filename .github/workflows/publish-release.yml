@@ -40,14 +40,15 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Use Node.js 24.x
+      - name: Use Node.js 26.x
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: 26.x
           cache: npm
           registry-url: 'https://registry.npmjs.org'
 
-      # `npm stage publish` needs npm >= 11.15; Node 24.x ships an older npm.
+      # `npm stage publish` needs npm >= 11.15; Node 26.x ships npm 11.x, so pin
+      # npm 12.2.3 for deterministic staged publishing.
       - name: Upgrade npm for staged publishing
         run: npm install -g npm@12.2.3
 
@@ -215,7 +216,9 @@ jobs:
           git push origin "$TAG"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        # softprops/action-gh-release@v3.1.1 — pinned to commit SHA
+        # (third-party actions must not float on mutable tags: SonarCloud S7637)
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.tag }}
@@ -256,10 +259,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
-      - name: Use Node.js 24.x
+      - name: Use Node.js 26.x
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: 26.x
           cache: npm
 
       - name: Install dependencies
