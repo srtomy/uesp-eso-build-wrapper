@@ -44,6 +44,32 @@ for (const [statId, value] of Object.entries(stats.raw)) {
 Stat IDs are stable — they are the engine's own `g_EsoComputedStats` keys (UESP version 49+). If you need a stat not in the named list, access it via `stats.raw.<StatId>`.
 :::
 
+## Stats catalog: `listComputedStatMeta()`
+
+The engine also carries the metadata for every stat: UESP display label, unit format, category and display order. `listComputedStatMeta()` exposes that catalog so you can render any stat without hardcoding a label or unit table:
+
+```ts
+import { listComputedStatMeta } from 'uesp-eso-build-wrapper';
+
+const meta = listComputedStatMeta(); // 204 entries, UESP display order
+
+meta.find((m) => m.statId === 'DamageDone');
+// { statId: 'DamageDone', title: 'Damage Done', display: '%', category: 'damagedone', idx: 14, suffix: '' }
+```
+
+Each entry is a [`ComputedStatMeta`](/api/interfaces/ComputedStatMeta):
+
+| Field | Meaning |
+| --- | --- |
+| `statId` | Key into `stats.raw` |
+| `title` | UESP display label (e.g. `"Damage Done"`) |
+| `display` | Value format — `"%"` / `"%2"` means the raw value is a **fraction** (0.12 = 12%: multiply by 100 for display); `""` is an absolute value; `"round2"`, `"resist"`, `"elementresist"`, `"critresist"` have engine-specific formatting |
+| `category` | Engine group (e.g. `"basic"`, `"damagedone"`, `"statuseffect"`) |
+| `idx` | Position within the category in the UESP display list (per-category) |
+| `suffix` | Display suffix when present (e.g. `" secs"`, `" m/s"`) |
+
+Entries come in the engine's display order: category by category, then ascending `idx` within each category. Requires `initEsoEngineFromData()`.
+
 ## Applicable set toggles: `stats.setToggles`
 
 Some set bonuses are conditional in a way the engine cannot infer (e.g. "after interrupting an enemy", "out of combat"). The UESP Build Editor exposes them as manual checkboxes. `calculateBuild()` reports which of them apply to the current build:
