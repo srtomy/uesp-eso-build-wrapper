@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { calculateBuild, initEsoEngineFromData } from '../src/lib/eso-engine';
 import { loadInitData } from '../src/lib/eso-engine/game-data';
+import type { UespItemApiData } from '../src/lib/eso-engine/types';
 
 const CHARACTER = {
   race: 'High Elf',
@@ -42,6 +43,33 @@ describe('calculateBuild input branches', () => {
     calculateBuild({ character: CHARACTER, items: { Chest: supplied } });
 
     expect((global as any).g_EsoBuildItemData.Chest).toMatchObject(supplied);
+  });
+
+  it('types and forwards set bonus tiers 6-12 without a cast', () => {
+    const supplied: UespItemApiData = {
+      ...EMPTY_ITEM,
+      setBonusCount6: '6',
+      setBonusCount7: '7',
+      setBonusCount8: '8',
+      setBonusCount9: '9',
+      setBonusCount10: '10',
+      setBonusCount11: '11',
+      setBonusCount12: '12',
+      setBonusDesc6: '(6 items) Tier 6 bonus',
+      setBonusDesc7: '(7 items) Tier 7 bonus',
+      setBonusDesc8: '(8 items) Tier 8 bonus',
+      setBonusDesc9: '(9 items) Tier 9 bonus',
+      setBonusDesc10: '(10 items) Tier 10 bonus',
+      setBonusDesc11: '(11 items) Tier 11 bonus',
+      setBonusDesc12: '(12 items) Tier 12 bonus',
+    };
+    calculateBuild({ character: CHARACTER, items: { Chest: supplied } });
+
+    const chest = (global as any).g_EsoBuildItemData.Chest;
+    for (let tier = 6; tier <= 12; tier++) {
+      expect(chest[`setBonusCount${tier}`]).toBe(String(tier));
+      expect(chest[`setBonusDesc${tier}`]).toBe(`(${tier} items) Tier ${tier} bonus`);
+    }
   });
 
   it('resolves named CP nodes and strips HTML and color codes', () => {
