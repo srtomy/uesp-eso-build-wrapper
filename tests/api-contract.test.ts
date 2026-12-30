@@ -78,6 +78,7 @@ describe('public API contract', () => {
         listAvailableSkillLines: expect.any(Function),
         listAvailableToggleSkills: expect.any(Function),
         listClassSkillLines: expect.any(Function),
+        listComputedStatMeta: expect.any(Function),
       }),
     );
   });

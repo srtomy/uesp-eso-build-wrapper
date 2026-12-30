@@ -44,6 +44,32 @@ for (const [statId, value] of Object.entries(stats.raw)) {
 Os stat IDs são estáveis — são as próprias chaves de `g_EsoComputedStats` do motor (UESP versão 49+). Se precisar de um stat que não está na lista nomeada, acesse via `stats.raw.<StatId>`.
 :::
 
+## Catálogo de stats: `listComputedStatMeta()`
+
+O motor também carrega os metadados de cada stat: label da UESP, formato da unidade, categoria e ordem de exibição. `listComputedStatMeta()` expõe esse catálogo para renderizar qualquer stat sem tabela hardcoded de label/unidade:
+
+```ts
+import { listComputedStatMeta } from 'uesp-eso-build-wrapper';
+
+const meta = listComputedStatMeta(); // 204 entradas, ordem de exibição da UESP
+
+meta.find((m) => m.statId === 'DamageDone');
+// { statId: 'DamageDone', title: 'Damage Done', display: '%', category: 'damagedone', idx: 14, suffix: '' }
+```
+
+Cada entrada é um [`ComputedStatMeta`](/pt/api/interfaces/ComputedStatMeta):
+
+| Campo | Significado |
+| --- | --- |
+| `statId` | Chave em `stats.raw` |
+| `title` | Label de exibição da UESP (ex. `"Damage Done"`) |
+| `display` | Formato do valor — `"%"` / `"%2"` significa que o valor cru é uma **fração** (0.12 = 12%: multiplique por 100 para exibir); `""` é valor absoluto; `"round2"`, `"resist"`, `"elementresist"`, `"critresist"` têm formatação própria do motor |
+| `category` | Grupo do motor (ex. `"basic"`, `"damagedone"`, `"statuseffect"`) |
+| `idx` | Posição dentro da categoria na lista de exibição da UESP (por categoria) |
+| `suffix` | Sufixo de exibição quando houver (ex. `" secs"`, `" m/s"`) |
+
+As entradas vêm na ordem de exibição do motor: categoria por categoria, depois `idx` crescente dentro de cada categoria. Requer `initEsoEngineFromData()`.
+
 ## Toggles de set aplicáveis: `stats.setToggles`
 
 Alguns bônus de set têm condição que o motor não consegue inferir (ex. "após interromper um inimigo", "fora de combate"). A UESP Build Editor os expõe como checkboxes manuais. O `calculateBuild()` informa quais se aplicam à build atual:

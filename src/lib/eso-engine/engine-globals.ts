@@ -20,6 +20,18 @@ import type { UespItemApiData } from './types.js';
 export interface EngineStatEntry {
   value: number;
   preCapValue: number;
+  /** Stat ID — mirrors the `g_EsoComputedStats` key. */
+  statId: string;
+  /** UESP display label. Ex: "Damage Done" */
+  title: string;
+  /** UESP display format. Ex: "%", "%2", "round2", "resist", "" */
+  display: string;
+  /** Engine category. Ex: "basic", "damagedone" */
+  category: string;
+  /** Position within the category's display list (stored as a string in the JSON). */
+  idx: string | number;
+  /** Display suffix, when present. Ex: " secs" */
+  suffix: string;
 }
 
 /** One effect entry in a buff's `effects` array. */

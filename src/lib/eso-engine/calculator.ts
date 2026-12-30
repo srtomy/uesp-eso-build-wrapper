@@ -27,6 +27,7 @@ import type {
   CalculatedBuild,
   ChampionPointNode,
   ClassSkillLineInfo,
+  ComputedStatMeta,
   EquipSlot,
   PassiveSkillInfo,
   SkillSlot,
@@ -1000,6 +1001,51 @@ export function listAvailableToggleSkills(): ToggleSkillInfo[] {
   }
 
   return result.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Returns the catalog of computed stats with their UESP metadata: display label
+ * (`title`), value format (`display`), `category`, per-category index (`idx`)
+ * and display `suffix`.
+ *
+ * Use it to render stats without keeping a hardcoded label/unit table:
+ * `stats.raw[meta.statId]` holds the value the engine computed. A `display` of
+ * `"%"` or `"%2"` means the raw value is a fraction (0.12 = 12%) and must be
+ * multiplied by 100 for display.
+ *
+ * Entries are returned in the UESP display order: category by category (in the
+ * engine's category order), then by `idx` within the category.
+ *
+ * Must be called after `initEsoEngineFromData()`.
+ */
+export function listComputedStatMeta(): ComputedStatMeta[] {
+  const stats = engineGlobals().g_EsoComputedStats;
+  if (!stats) return [];
+
+  // The engine data lists stats in UESP display order: category by category,
+  // ascending `idx` inside each category. Keep that order explicitly (stable
+  // sort) so the catalog stays deterministic even if the data is shuffled.
+  const categoryOrder = new Map<string, number>();
+  const entries = Object.entries(stats);
+  for (const [, entry] of entries) {
+    if (!categoryOrder.has(entry.category)) categoryOrder.set(entry.category, categoryOrder.size);
+  }
+
+  return entries
+    .map(([statId, entry]) => ({
+      statId,
+      title: entry.title,
+      display: entry.display,
+      category: entry.category,
+      idx: Number(entry.idx),
+      suffix: entry.suffix,
+    }))
+    .sort((a, b) => {
+      // Every category came from `entries` above, so both lookups are defined.
+      const byCategory =
+        (categoryOrder.get(a.category) as number) - (categoryOrder.get(b.category) as number);
+      return byCategory !== 0 ? byCategory : a.idx - b.idx;
+    });
 }
 
 // ─── Subclassing (Update 44+) ────────────────────────────────────────────────
