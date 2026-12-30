@@ -295,6 +295,60 @@ export interface CpTree {
 }
 
 // ---------------------------------------------------------------------------
+// Subclassing (Update 44+) — input types
+// ---------------------------------------------------------------------------
+
+/**
+ * One subclassed class skill line (Update 44+) occupying a slot of the
+ * character's own class skill tree. Mirrors the UESP editor's
+ * `SubclassN` / `SubclassSkillLineN` fields.
+ */
+export interface SubclassSlot {
+  /**
+   * Class the skill line comes from. Must be a different class than the
+   * character's own. Ex: "Sorcerer"
+   */
+  fromClass: string;
+  /**
+   * Skill line now occupying the slot. Must belong to `fromClass` and cannot
+   * be `Class Mastery`. Ex: "Dark Magic"
+   */
+  skillLine: string;
+}
+
+/**
+ * Subclassed class skill lines by UESP subclass slot (1–3).
+ *
+ * `slotN` maps 1:1 to the engine's `SubclassN` / `SubclassSkillLineN` fields and
+ * to the UESP saved-build values (`saveData.Stats.SubclassN`). The slot number
+ * is the UESP `skilllineindex`: the position of the line in the character's
+ * class skill-line list sorted alphabetically, **including** `Class Mastery`.
+ * Each class has two usable slots — the slot occupied by `Class Mastery` is
+ * rejected (slot 1 for Arcanist/Sorcerer, slot 2 for the other classes) and the
+ * alphabetically-last class line (index 4) has no `SubclassN` field. Use
+ * `listClassSkillLines(className)` to see the slot of each class line.
+ *
+ * At most 2 slots; `fromClass` cannot repeat across slots.
+ */
+export interface SubclassSlots {
+  slot1?: SubclassSlot;
+  slot2?: SubclassSlot;
+  slot3?: SubclassSlot;
+}
+
+/** One class skill line and the UESP subclass slot it occupies — returned by `listClassSkillLines()`. */
+export interface ClassSkillLineInfo {
+  /** Class skill line name. Ex: "Ardent Flame" */
+  skillLine: string;
+  /**
+   * UESP `skilllineindex` slot (1–3) usable in `character.subclasses`, or
+   * `null` when the line has no `SubclassN` field in the UESP data (the
+   * alphabetically-last class line, index 4 — a UESP editor limitation).
+   */
+  subclassSlot: 1 | 2 | 3 | null;
+}
+
+// ---------------------------------------------------------------------------
 // Input for the calculateBuild() function
 // ---------------------------------------------------------------------------
 /**
@@ -338,6 +392,13 @@ export interface BuildInput {
     championPoints?: number;
     /** Rules version: "Live" (default) or "PTS" */
     rulesVersion?: string;
+    /**
+     * Subclassed class skill lines (Update 44+). At most 2 of the 3 class lines;
+     * `fromClass` cannot be `character.class`; each subclass must come from a
+     * different class. See {@link SubclassSlots} for the slot semantics and use
+     * `listClassSkillLines()` for the valid slots of each class.
+     */
+    subclasses?: SubclassSlots;
   };
   /**
    * Equipped items. Pass a `UespItemApiData` payload per slot.

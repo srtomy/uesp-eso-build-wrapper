@@ -91,3 +91,44 @@ const stats = calculateBuild({
 As entradas de armadura são gated por peça equipada, então sem armadura daquele peso elas não
 contribuem em nada. Use `listInherentPassives()` para enumerá-las — por exemplo, para marcá-las como
 adquiridas numa UI.
+
+## Subclass (Update 44+)
+
+Um personagem pode substituir até **2 das suas 3** linhas de classe por linhas de outras classes. Passe as linhas subclassadas em `character.subclasses`, com chave pelo slot de subclass da UESP (`slot1`–`slot3` — os mesmos campos `SubclassN`/`SubclassSkillLineN` que o editor da UESP salva):
+
+```ts
+import { calculateBuild } from 'uesp-eso-build-wrapper';
+
+const stats = calculateBuild({
+  character: {
+    race: 'Dark Elf',
+    class: 'Dragonknight',
+    level: 50,
+    attributes: { health: 0, magicka: 0, stamina: 64 },
+    subclasses: {
+      slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' },
+      slot3: { fromClass: 'Nightblade', skillLine: 'Shadow' },
+    },
+  },
+});
+```
+
+O que os slots significam:
+
+- `slotN` é o `skilllineindex` da UESP: a posição da linha de classe na lista de linhas da classe ordenada **alfabeticamente**, incluindo `Class Mastery`. Um dos slots 1–3 é sempre ocupado por `Class Mastery` (slot 1 para Arcanist/Sorcerer, slot 2 para as demais classes) e não pode ser subclassado — então cada classe tem dois slots utilizáveis, e a linha alfabeticamente última (índice 4) não tem campo `SubclassN`.
+- `fromClass` não pode ser a classe do personagem, não pode repetir entre slots, e `skillLine` tem de pertencer a `fromClass` (nunca `Class Mastery`). Violações lançam um `Error` descritivo antes do cálculo rodar.
+
+Use `listClassSkillLines(className)` para ver o slot de cada linha da classe:
+
+```ts
+import { listClassSkillLines } from 'uesp-eso-build-wrapper';
+
+listClassSkillLines('Dragonknight');
+// [
+//   { skillLine: 'Ardent Flame', subclassSlot: 1 },
+//   { skillLine: 'Draconic Power', subclassSlot: 3 },
+//   { skillLine: 'Earthen Heart', subclassSlot: null }, // sem campo SubclassN (índice 4 da UESP)
+// ]
+```
+
+Os dados injetados mapeiam 1:1 para o `g_EsoBuildSubclassData` do engine (e para os campos `SubclassN`/`SubclassSkillLineN` do save da UESP). O `debugBuild()` expõe os slots injetados em `subclasses`.
