@@ -116,6 +116,13 @@ TypeScript) and the `type` field was missing.
   Security), 2) create variable `SONAR_SCANNING=true`, 3) verify the job on
   the next PR, 4) disable automatic analysis in SonarCloud
   (Administration → Analysis Method)
+  - **Root cause of the PR #55 block (2026-09-21):** the required check
+    `SonarCloud Code Analysis` was bound to the SonarCloud app
+    (`app_id 12526`), but the check is reported by GitHub Actions
+    (`app_id 15368`). Because Automatic Analysis does not run on Dependabot
+    PRs, the required check was never reported and the PR stayed `BLOCKED`
+    with everything else green. Fixed by re-pointing the required check to the
+    GitHub Actions app.
 - optional: **CodeQL** for static security analysis
 
 ## 7. PR hygiene
