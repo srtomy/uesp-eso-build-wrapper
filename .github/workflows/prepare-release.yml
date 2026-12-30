@@ -48,7 +48,9 @@ jobs:
         run: node scripts/prepare-release.mjs ${{ inputs.version }}
 
       - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v8
+        # peter-evans/create-pull-request@v8.1.5 — pinned to commit SHA
+        # (third-party actions must not float on mutable tags: SonarCloud S7637)
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           base: ${{ inputs.ref }}

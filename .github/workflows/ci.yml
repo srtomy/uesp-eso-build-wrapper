@@ -106,7 +106,9 @@ jobs:
       # coverage merge gate; a transient Codecov outage must not fail CI.
       - name: Upload coverage to Codecov
         if: matrix.node-version == '24.x'
-        uses: codecov/codecov-action@v7
+        # codecov/codecov-action@v7.2.0 — pinned to commit SHA
+        # (third-party actions must not float on mutable tags: SonarCloud S7637)
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32
         with:
           files: coverage/lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
