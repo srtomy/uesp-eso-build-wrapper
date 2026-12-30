@@ -215,7 +215,9 @@ jobs:
           git push origin "$TAG"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        # softprops/action-gh-release@v3.1.1 — pinned to commit SHA
+        # (third-party actions must not float on mutable tags: SonarCloud S7637)
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.tag }}
