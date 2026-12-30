@@ -77,6 +77,7 @@ describe('public API contract', () => {
         listPassivesBySkillLine: expect.any(Function),
         listAvailableSkillLines: expect.any(Function),
         listAvailableToggleSkills: expect.any(Function),
+        listClassSkillLines: expect.any(Function),
       }),
     );
   });

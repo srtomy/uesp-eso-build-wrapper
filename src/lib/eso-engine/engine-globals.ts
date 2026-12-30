@@ -171,6 +171,8 @@ export interface UespEngineGlobals {
   g_EsoSkillBarData: [EngineBarSlot[], EngineBarSlot[]];
   g_EsoSkillPassiveData?: Record<string, { abilityId: number }>;
   g_EsoSkillActiveData?: Record<string, { abilityId: number }>;
+  /** `window.g_EsoBuildSubclassData` — `Subclass1..3` / `SubclassSkillLine1..3`. */
+  g_EsoBuildSubclassData?: Record<string, string>;
   _esoWrapperTwiceBornOverride?: boolean;
   g_EsoBuildRules?: { cp?: unknown };
   g_EsoCpSkills?: Record<
@@ -183,7 +185,17 @@ export interface UespEngineGlobals {
   g_EsoCpLinks?: Record<string, number[]>;
   g_EsoPassiveSkillSnapshot?: Record<string, EnginePassiveRecord>;
   /** `window.g_SkillsData` — all skills, keyed by abilityId. */
-  g_SkillsData?: Record<string, { raceType?: string; isPassive?: string }>;
+  g_SkillsData?: Record<
+    string,
+    {
+      raceType?: string;
+      isPassive?: string;
+      /** Class name for class skills; empty string for every other skill group. */
+      classType: string;
+      skillLine: string;
+      skillTypeName?: string;
+    }
+  >;
   /** `window.ESO_FREE_PASSIVES` — UESP's zero-skill-point list (armor bonuses/penalties, racial, craft, free actives). */
   ESO_FREE_PASSIVES?: Record<string, number>;
   g_EsoBuildActiveWeapon?: number;
