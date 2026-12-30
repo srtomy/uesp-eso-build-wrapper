@@ -64,8 +64,10 @@
     "publint": "publint",
     "attw": "attw --pack . --ignore-rules cjs-resolves-to-esm no-resolution",
     "prepublishOnly": "npm run build && npm run lint",
+    "pretest": "node scripts/check-submodules.mjs",
     "test": "vitest run",
     "test:esm": "node scripts/test-esm-import.mjs",
+    "pretest:coverage": "node scripts/check-submodules.mjs",
     "test:coverage": "vitest run --coverage",
     "predocs:dev": "npm run docs:api",
     "docs:dev": "vitepress dev docs",
@@ -76,8 +78,10 @@
     "docs:api:sync-pt": "rm -rf docs/pt/api && cp -r docs/api docs/pt/api",
     "test:explore": "tsx scripts/test-engine.ts",
     "test:build": "tsx scripts/test-build.ts",
+    "pretest:fixtures": "node scripts/check-submodules.mjs",
     "test:fixtures": "vitest run tests/build-fixtures.test.ts",
-    "check:input-stats": "node scripts/check-input-stats.mjs"
+    "check:input-stats": "node scripts/check-input-stats.mjs",
+    "check:submodules": "node scripts/check-submodules.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
