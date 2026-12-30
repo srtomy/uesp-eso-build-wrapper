@@ -136,7 +136,7 @@ Options considered:
 
 | Tool | Model | Verdict |
 |---|---|---|
-| **B+ commit-based + prepare/publish dispatch** (chosen) | `workflow_dispatch: Prepare release` collects `git log vX.Y.Z..HEAD`, filters B+ (`feat/fix/perf` → changelog, `chore/ci/test/docs` omitted unless `[release-note]`/`BREAKING CHANGE`), bumps SemVer + CHANGELOG in PR `release/vX.Y.Z`; `workflow_dispatch: Publish release` tags + GitHub Release + `npm publish --provenance` | **Recommended** — you decide *when*, changelog reviewed in PR, fits Keep a Changelog, no fragment tax per PR |
+| **B+ commit-based + prepare/publish dispatch** (chosen) | `workflow_dispatch: Prepare release` collects `git log vX.Y.Z..HEAD`, filters B+ (`feat/fix/perf` → changelog, `chore/ci/test/docs` omitted unless `[release-note]`/`BREAKING CHANGE`), bumps SemVer + CHANGELOG in PR `release/vX.Y.Z`; `workflow_dispatch: Publish release` tags + GitHub Release + `npm stage publish --provenance` (maintainer approves with 2FA) | **Recommended** — you decide *when*, changelog reviewed in PR, fits Keep a Changelog, no fragment tax per PR |
 | release-please (Google) | Opens a "Release PR" on every push to main | More automatic, but publishes on push — not desired (manual decision) |
 | Changie fragments (git-spice) | `.changes/unreleased/*.yaml` per PR, `changelog-check` gate | Overkill for this size; B+ accepts optional fragments as override without mandating them |
 | semantic-release / changesets | Publishes directly on push / multi-package | Overkill / less control |
@@ -144,22 +144,26 @@ Options considered:
 Scope:
 
 - `prepare-release.yml`: `on: workflow_dispatch` (`version: auto|vX.Y.Z`) → `scripts/prepare-release.mjs` (B+ filter) → PR `release/vX.Y.Z` (`prepare-release` label, `chore: release vX.Y.Z`, `CHANGELOG.md` + `package.json` bump). **CI is 100% deterministic — no LLM.**
-- `publish-release.yml`: `on: workflow_dispatch` (`ref: main`, `version` **empty** → reads `package.json`) → validates the version format and that `package.json` matches it, verifies `CHANGELOG.md`, builds, extracts release notes, `git tag vX.Y.Z && git push`, `softprops/action-gh-release` + `npm publish --provenance` (gated by `vars.NPM_PUBLISH_ENABLED` + `secrets.NPM_TOKEN`).
+- `publish-release.yml`: `on: workflow_dispatch` (`ref: main`, `version` **empty** → reads `package.json`) → validates the version format and that `package.json` matches it, verifies `CHANGELOG.md` and (advisory) that the version is not already published on npm, resolves the npm dist-tag, builds, **stages** the package with `npm stage publish --tag <tag> --access public --provenance` using npm trusted publishing (GitHub Actions OIDC, `id-token: write`; no npm token), extracts release notes, `git tag vX.Y.Z && git push`, `softprops/action-gh-release`, and deploys docs (stable releases only). The staged package is not installable until a maintainer approves it locally with 2FA (`npm stage approve <stage-id>`); the workflow summary prints the stage id and the inspect/approve/reject commands. The workflow installs npm 12.x because `npm stage` requires npm >= 11.15 and Node 24.x ships an older npm.
 - `.github/release.yml`: fallback categories for GitHub auto-generated notes (labels `skip changelog` excluded).
 - Document the flow in `CONTRIBUTING.md`.
 - **AI (optional, local-only):** `changelog-polish` agent runs on the developer machine via `opencode` after the prepare PR is created, reading commit/PR bodies and rewriting bullets to user-facing language. Never in CI; the PR is the review gate.
 
 ### One-time repository setup
 
-- `vars.NPM_PUBLISH_ENABLED=true` + `secrets.NPM_TOKEN` to enable npm publishing (otherwise the workflow only tags + creates the GitHub Release, and prints a manual-publish hint).
-- Protect the `release` environment (Settings → Environments) with a required reviewer — the publish job already references it, but without protection rules it is a pass-through.
+- npm trusted publisher (GitHub Actions) for the package, scoped to the workflow and allowed **only** to stage publishes:
+  `npm trust github uesp-eso-build-wrapper --repository srtomy/uesp-eso-build-wrapper --file publish-release.yml --allow-stage-publish`
+  (requires npm >= 11.15 and 2FA; verify with `npm trust list uesp-eso-build-wrapper`). Do not pass `--allow-publish`, and do not configure an environment claim since the workflow no longer uses `environment: release`.
+- npm package access settings: "Require two-factor authentication and disallow tokens (recommended)" — no granular access token with bypass 2FA is needed. Delete the `NPM_TOKEN` secret and the `NPM_PUBLISH_ENABLED` variable; the `release` environment is no longer used.
 - Pages must be served by "GitHub Actions" (Settings → Pages) for the `deploy-docs` job.
 - Branch protection must list the CI checks (§3); the Prepare release PR is a normal PR and goes through the same gate.
 
 ### Operational notes
 
 - Dispatch **Publish release** right after merging the release PR: the tag points at the current `main` HEAD, so a PR merged in between would ship unreleased.
-- Pre-releases (`X.Y.Z-rc.1`) never become `latest`: `npm_tag` must be `rc`/`canary`/… and the docs deploy is skipped.
+- After the dispatch finishes, approve the staged package on a machine with npm >= 11.15 and 2FA enabled: `npm stage approve <stage-id>` (the stage id is in the workflow summary). Use `npm stage view`/`download` to inspect and `npm stage reject` to discard.
+- The dispatch creates the git tag, GitHub Release and docs deploy **before** the npm approval; if the stage is rejected, delete the tag/GitHub Release manually.
+- Pre-releases (`X.Y.Z-rc.1`) never become `latest`: `npm_tag` must be `rc`/`canary`/… and the docs deploy is skipped. The staged `--tag` is immutable — to change it, reject the stage and re-dispatch.
 
 ---
 
