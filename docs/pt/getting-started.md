@@ -6,7 +6,7 @@ title: Primeiros Passos
 
 ## Requisitos
 
-- **Node.js >= 24** (veja `engines` no package.json)
+- **Node.js >= 26** (veja `engines` no package.json)
 
 ## Instalação
 
