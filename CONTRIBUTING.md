@@ -46,7 +46,7 @@ The file is an **artifact** committed to the repo: its `_meta` field records whi
 patch and source it came from. This repo never fetches from UESP — acquisition is
 out of the public surface. Refresh the artifact for the new patch and commit it.
 
-After updating either source, run `npm test`. Update golden values in `tests/engine.test.ts` if they changed intentionally (formula patch).
+After updating either source, run `npm test`. Update golden values in `tests/engine.test.ts` if they changed intentionally (formula patch). If `npm run test:fixtures` fails after a vendor update, the failure includes a triage hint and the fixture may need a manual re-capture — see "Refreshing stale golden fixtures" below.
 
 The static input-stats lists live in `src/lib/eso-engine/input-stats.ts` and are ported from `vendor/uesp-esochardata/editBuild.class.php`. After a submodule update, run:
 
@@ -55,6 +55,17 @@ npm run check:input-stats
 ```
 
 It compares the three lists (`STATS_UNIQUE_LIST`, `STATS_TYPE_LIST`, `STATS_BASE_LIST`) against the PHP source of truth, ignoring commented-out entries and duplicates, and exits non-zero when they drift.
+
+### Refreshing stale golden fixtures
+
+`tests/fixtures/*.json` are manual golden captures from the UESP Build Editor (see "Fixture validation" in `docs/contributing.md`). When `npm run test:fixtures` reports a divergence:
+
+1. Confirm any vendored source changed in the same patch (`vendor/uesp-esochardata/`, `vendor/uesp-esolog/` or `vendor/uesp-data/uesp-game-data.json`). If none changed, the failure is a wrapper mapping bug — fix the wrapper, do not edit the golden.
+2. Recreate the fixture build in the UESP Build Editor (same character, items, buffs, CP and skills) and capture the stats shown by the site.
+3. Update only the changed `expectedStats` entries in the fixture (and `_meta.rulesVersion` / `_meta.gameVersion` when present); review the diff before committing.
+4. Re-run `npm run test:fixtures` and the full `npm test`; commit the fixture update together with the vendor update.
+
+Never regenerate or loosen fixtures to make a red suite green without confirming the upstream change is intentional (D3).
 
 ## Core principle
 

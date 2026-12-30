@@ -61,6 +61,7 @@ Depois:
 1. Commite os dados do jogo atualizados (incluindo o marcador `_meta` de patch)
 2. Rode `npm test`
 3. Atualize os golden values em `tests/engine.test.ts` se mudaram **intencionalmente** (patch de fórmula)
+4. Rode `npm run test:fixtures`; se algum fixture divergir depois da mudança de vendor, recapture-o do editor da UESP e atualize `expectedStats` (veja abaixo)
 
 ## Validação dos fixtures
 
@@ -69,6 +70,16 @@ Depois:
 Para depurar uma build única, `npm run test:build <caminho-do-build.json>` imprime os stats do wrapper para uma build no formato do fixture (`BuildInput` + `expectedStats`).
 
 > Fixtures podem travar a versão de regras da UESP com que foram capturadas em `_meta.rulesVersion` (ex.: `"51"`). Quando ela difere do `vendor/uesp-data/uesp-game-data.json`, a suíte falha com aviso de staleness — regenere o game data ou recapture o build.
+
+### Renovando fixtures golden stale
+
+Quando `npm run test:fixtures` falha, a mensagem de erro lista os stats divergentes e uma dica de triagem. Trate assim:
+
+1. **Vendor mudou?** Se alguma fonte vendored mudou neste patch (`vendor/uesp-esochardata/`, `vendor/uesp-esolog/` ou `vendor/uesp-data/uesp-game-data.json`), o golden provavelmente está stale. Recrie a build do fixture no editor da UESP (mesmo personagem, itens, buffs, CP e skills), capture os stats mostrados pelo site, atualize só as entradas alteradas de `expectedStats` (e `_meta.rulesVersion` / `_meta.gameVersion` quando existirem) e revise o diff.
+2. **Vendor não mudou?** Se nem o motor nem os dados do jogo mudaram, a divergência é bug de mapeamento do wrapper — corrija o wrapper, nunca o golden.
+3. Rode de novo `npm run test:fixtures` e `npm test`; a atualização do fixture vai no mesmo PR da mudança de vendor.
+
+Não regenere nem afrouxe fixtures só para deixar a suíte verde (D3).
 
 ## Pull requests
 
