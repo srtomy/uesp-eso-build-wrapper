@@ -7,7 +7,7 @@ title: Personagem
 `BuildInput.character` é o único input obrigatório. Ele descreve a ficha do personagem como seria configurada no UESP Build Editor.
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: {
     race: 'Nord',
     class: 'Dragonknight',
@@ -52,7 +52,7 @@ const passivas = [
   ...listClassPassives('Dragonknight'),
 ].map((p) => p.abilityId);
 
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   passiveSkills: passivas,
 });

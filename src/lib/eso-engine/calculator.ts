@@ -24,10 +24,11 @@ import type { EngineCpEntry, EnginePassiveRecord, EngineStatEntry } from './engi
 import type {
   BuffInfo,
   BuildInput,
-  CalculatedBuild,
+  BuildCalculationResult,
   ChampionPointNode,
   ClassSkillLineInfo,
   ComputedStatMeta,
+  ComputedStats,
   EquipSlot,
   PassiveSkillInfo,
   SkillSlot,
@@ -141,9 +142,10 @@ function clampSetToggleCount(
  *
  * @param input - The build to calculate: character sheet, items, champion
  *   point nodes, buffs, toggle skills, skill bars and passives.
- * @returns All computed stats — named keys (Health, Magicka, SpellDamage, ...)
- *   plus `raw` with the full 204-stat `g_EsoComputedStats` record, and
- *   `setToggles` with the set toggles that apply to this build.
+ * @returns A `{ stats, setToggles }` result: `stats` holds the named keys
+ *   (Health, Magicka, SpellDamage, ...) plus `raw` with the full 204-stat
+ *   `g_EsoComputedStats` record; `setToggles` carries the set toggles that
+ *   apply to this build.
  * @throws If the engine has not been initialized with
  *   `initEsoEngineFromData()` first.
  *
@@ -151,7 +153,7 @@ function clampSetToggleCount(
  * ```ts
  * import { calculateBuild } from 'uesp-eso-build-wrapper';
  *
- * const stats = calculateBuild({
+ * const { stats, setToggles } = calculateBuild({
  *   character: { race: 'High Elf', class: 'Sorcerer', level: 50,
  *                attributes: { health: 0, magicka: 64, stamina: 0 } },
  *   items: {
@@ -159,10 +161,10 @@ function clampSetToggleCount(
  *   },
  * });
  * console.log(stats.Magicka, stats.SpellDamage);
- * console.log(stats.setToggles); // [{ id, setId, label }, ...]
+ * console.log(setToggles); // [{ id, setId, label }, ...]
  * ```
  */
-export function calculateBuild(input: BuildInput): CalculatedBuild {
+export function calculateBuild(input: BuildInput): BuildCalculationResult {
   const {
     character,
     items,
@@ -732,7 +734,7 @@ export function calculateBuild(input: BuildInput): CalculatedBuild {
   // consistent snapshot.
   const setToggles = collectSetToggles(g.g_EsoBuildToggledSetData);
 
-  return {
+  const stats: ComputedStats = {
     // Max attributes
     Health: raw['Health'] ?? 0,
     Magicka: raw['Magicka'] ?? 0,
@@ -782,8 +784,9 @@ export function calculateBuild(input: BuildInput): CalculatedBuild {
     DefensePhysicalMitigation: raw['DefensePhysicalMitigation'] ?? 0,
 
     raw,
-    setToggles,
   };
+
+  return { stats, setToggles };
 }
 
 /**

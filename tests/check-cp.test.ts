@@ -136,11 +136,12 @@ describe('CP special descriptions — node 156008 (Enlivening Overflow)', () => 
   });
 
   it('calculateBuild with points in node 156008 does not throw', () => {
-    expect(() =>
-      calculateBuild({
-        character: CHAR,
-        championPointNodes: { '156008': { points: 10 } },
-      }),
+    expect(
+      () =>
+        calculateBuild({
+          character: CHAR,
+          championPointNodes: { '156008': { points: 10 } },
+        }).stats,
     ).not.toThrow();
   });
 

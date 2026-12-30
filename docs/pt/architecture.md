@@ -61,7 +61,7 @@ Porque o motor nunca foi desenhado como biblioteca Node.js. O `env-setup.ts` do 
 ## Calculando uma build
 
 ```ts
-const result = calculateBuild(buildInput);
+const { stats, setToggles } = calculateBuild(buildInput);
 ```
 
 ```text
@@ -73,7 +73,7 @@ UpdateEsoComputedStatsList_Real(null, true)  — entry point do próprio motor
     ↓
 g_EsoComputedStats (cada stat com .value atualizado in place)
     ↓
-CalculatedBuild (chaves nomeadas + raw com os 204 stats + setToggles)
+BuildCalculationResult ({ stats: chaves nomeadas + raw com os 204 stats, setToggles })
 ```
 
 `debugBuild(input)` roda o mesmo cálculo e ainda retorna cada input por categoria, qual fonte contribuiu para cada stat e a decomposição da fórmula por stat (`statDetails`) — ferramenta de diagnóstico para investigar divergências, não caminho de produção.

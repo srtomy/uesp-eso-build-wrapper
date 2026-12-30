@@ -9,7 +9,7 @@ title: Buffs & Toggle Skills
 Passe os **nomes exatos** do catálogo de buffs da UESP via `activeBuffs`:
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   activeBuffs: ['Major Prophecy', 'Minor Slayer', 'Major Sorcery'],
 });
@@ -36,7 +36,7 @@ Cada [BuffInfo](/api/interfaces/BuffInfo) informa o grupo do buff, o ícone e qu
 Toggle skills são a aba de toggles do UESP Build Editor (Emperor, ranks de Alliance War, toggles AvA, ...). Habilite-as pelo nome:
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   toggleSkills: ['Emperor', 'Authority', 'Domination', 'Tactician'],
 });
@@ -52,7 +52,7 @@ Duas ressalvas, expostas por [listAvailableToggleSkills()](/api/functions/listAv
 Alguns efeitos de set são eles próprios toggleáveis no editor da UESP (ex.: o dano condicional de Ansuul's Torment). Estes usam chaves de regra que a build exportada do editor da UESP carrega:
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   toggledSetBonuses: ["Ansuul's Torment"],
 });
@@ -70,7 +70,7 @@ calculateBuild({
 });
 ```
 
-O count padrão é `0`, o que faz um toggle com stack não contribuir com nada — igual ao editor da UESP, cujo campo numérico começa em 0. `stats.setToggles` expõe `minTimes`/`maxTimes`/`count` de cada toggle aplicável para a UI renderizar o campo, e o valor é limitado a esse intervalo.
+O count padrão é `0`, o que faz um toggle com stack não contribuir com nada — igual ao editor da UESP, cujo campo numérico começa em 0. `setToggles` expõe `minTimes`/`maxTimes`/`count` de cada toggle aplicável para a UI renderizar o campo, e o valor é limitado a esse intervalo.
 
 ::: warning
 `activeBuffs`, `toggleSkills`, `toggledSetBonuses` e `toggledSetBonusCounts` aceitam apenas **nomes/chaves exatos**. Um typo silenciosamente não ativa nada. Construa suas listas de nomes a partir das funções de catálogo em vez de hardcodar.

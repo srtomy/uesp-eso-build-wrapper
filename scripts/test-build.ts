@@ -72,7 +72,7 @@ if (build.championPointNodes && Object.keys(build.championPointNodes).length > 0
 // ---------------------------------------------------------------------------
 // Calculation
 // ---------------------------------------------------------------------------
-const result: ComputedStats = calculateBuild(build);
+const result: ComputedStats = calculateBuild(build).stats;
 const raw = result.raw as Record<string, number>;
 const v = (id: string) => raw[id] ?? 0;
 

@@ -39,13 +39,13 @@ describe('Arcane Supremacy CP node — real data integration', () => {
   const NODE_ID = '141744';
 
   describe('50 points (max) — +1300 Max Magicka', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
       stats = calculateBuild({
         character: CHAR_CP160,
         championPointNodes: { [NODE_ID]: { points: 50, isUnlocked: true } },
-      });
+      }).stats;
     });
 
     it('Magicka = baseline + 1300 (50 × 26)', () => {
@@ -72,13 +72,13 @@ describe('Arcane Supremacy CP node — real data integration', () => {
   });
 
   describe('25 points (half) — +650 Max Magicka', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
       stats = calculateBuild({
         character: CHAR_CP160,
         championPointNodes: { [NODE_ID]: { points: 25, isUnlocked: true } },
-      });
+      }).stats;
     });
 
     it('Magicka = baseline + 650 (25 × 26)', () => {
@@ -93,13 +93,13 @@ describe('Arcane Supremacy CP node — real data integration', () => {
   });
 
   describe('0 points — no Magicka bonus', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
       stats = calculateBuild({
         character: CHAR_CP160,
         championPointNodes: { [NODE_ID]: { points: 0 } },
-      });
+      }).stats;
     });
 
     it('Magicka = baseline (no bonus at 0 points)', () => {
@@ -114,13 +114,13 @@ describe('Endless Endurance CP node — real data integration', () => {
   const NODE_ID = '141773';
 
   describe('50 points (max) — +1300 Max Stamina', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
       stats = calculateBuild({
         character: CHAR_CP160,
         championPointNodes: { [NODE_ID]: { points: 50, isUnlocked: true } },
-      });
+      }).stats;
     });
 
     it('Stamina = baseline + 1300 (50 × 26)', () => {
@@ -141,13 +141,13 @@ describe('Endless Endurance CP node — real data integration', () => {
   });
 
   describe('0 points — no Stamina bonus', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
       stats = calculateBuild({
         character: CHAR_CP160,
         championPointNodes: { [NODE_ID]: { points: 0 } },
-      });
+      }).stats;
     });
 
     it('Stamina = baseline (no bonus at 0 points)', () => {
@@ -162,13 +162,13 @@ describe('Boundless Vitality CP node — real data integration', () => {
   const NODE_ID = '142034';
 
   describe('50 points (max) — +1400 Max Health', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
       stats = calculateBuild({
         character: CHAR_CP160,
         championPointNodes: { [NODE_ID]: { points: 50, isUnlocked: true } },
-      });
+      }).stats;
     });
 
     it('Health = baseline + 1400 (50 × 28)', () => {
@@ -189,13 +189,13 @@ describe('Boundless Vitality CP node — real data integration', () => {
   });
 
   describe('0 points — no Health bonus', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
       stats = calculateBuild({
         character: CHAR_CP160,
         championPointNodes: { [NODE_ID]: { points: 0 } },
-      });
+      }).stats;
     });
 
     it('Health = baseline (no bonus at 0 points)', () => {
@@ -210,13 +210,13 @@ describe('Fortified CP node — real data integration', () => {
   const NODE_ID = '142035';
 
   describe('50 points (max) — +1731 Armor', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
       stats = calculateBuild({
         character: CHAR_CP160,
         championPointNodes: { [NODE_ID]: { points: 50, isUnlocked: true } },
-      });
+      }).stats;
     });
 
     it('PhysicalResist = 0 + 1731', () => {
@@ -241,13 +241,13 @@ describe('Fortified CP node — real data integration', () => {
   });
 
   describe('0 points — no Armor bonus', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
       stats = calculateBuild({
         character: CHAR_CP160,
         championPointNodes: { [NODE_ID]: { points: 0 } },
-      });
+      }).stats;
     });
 
     it('PhysicalResist = 0 (no bonus at 0 points)', () => {

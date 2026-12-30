@@ -69,7 +69,7 @@ function run(championPointNodes?: Record<string, unknown>, items: Items = { OffH
     character: CHARACTER,
     items,
     championPointNodes: championPointNodes as never,
-  });
+  }).stats;
 }
 
 describe('CP nodes read by name (D5)', () => {

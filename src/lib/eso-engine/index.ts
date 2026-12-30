@@ -13,7 +13,7 @@
  * // The game data ships with the package — no setup needed
  * initEsoEngineFromData();
  *
- * const stats = calculateBuild({
+ * const { stats, setToggles } = calculateBuild({
  *   character: {
  *     race: 'High Elf',
  *     class: 'Sorcerer',
@@ -26,7 +26,7 @@
  *   },
  * });
  *
- * console.log(stats.Magicka, stats.SpellDamage);
+ * console.log(stats.Magicka, stats.SpellDamage, setToggles);
  * ```
  *
  * UPDATING FORMULAS after a new ESO patch:
@@ -54,7 +54,7 @@ export type {
   ToggleSkillInput,
   ComputedStats,
   ComputedStatMeta,
-  CalculatedBuild,
+  BuildCalculationResult,
   SetToggle,
   SubclassSlot,
   SubclassSlots,

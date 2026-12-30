@@ -35,10 +35,10 @@ beforeAll(() => {
 });
 
 describe('toggleSkills count — maxTimes toggles apply stacks (D1)', () => {
-  let base: ReturnType<typeof calculateBuild>;
+  let base: ReturnType<typeof calculateBuild>['stats'];
 
   beforeAll(() => {
-    base = calculateBuild({ character: CHAR });
+    base = calculateBuild({ character: CHAR }).stats;
   });
 
   it('count 0 (plain name) discards the effect', () => {
@@ -46,7 +46,7 @@ describe('toggleSkills count — maxTimes toggles apply stacks (D1)', () => {
       character: CHAR,
       skillBars: { bar1: [{ skillId: 40132141 }] },
       toggleSkills: ['Blood Frenzy'],
-    });
+    }).stats;
     expect(withToggle.WeaponDamage).toBe(base.WeaponDamage);
     expect(withToggle.SpellDamage).toBe(base.SpellDamage);
   });
@@ -56,7 +56,7 @@ describe('toggleSkills count — maxTimes toggles apply stacks (D1)', () => {
       character: CHAR,
       skillBars: { bar1: [{ skillId: 40132141 }] },
       toggleSkills: [{ name: 'Blood Frenzy', count: 1 }],
-    });
+    }).stats;
     expect(withToggle.WeaponDamage - base.WeaponDamage).toBe(60);
     expect(withToggle.SpellDamage - base.SpellDamage).toBe(60);
   });
@@ -66,7 +66,7 @@ describe('toggleSkills count — maxTimes toggles apply stacks (D1)', () => {
       character: CHAR,
       skillBars: { bar1: [{ skillId: 40132141 }] },
       toggleSkills: [{ name: 'Blood Frenzy', count: 5 }],
-    });
+    }).stats;
     expect(withToggle.WeaponDamage - base.WeaponDamage).toBe(300);
     expect(withToggle.SpellDamage - base.SpellDamage).toBe(300);
   });
@@ -76,7 +76,7 @@ describe('toggleSkills count — maxTimes toggles apply stacks (D1)', () => {
       character: CHAR,
       skillBars: { bar1: [{ skillId: 40132141 }] },
       toggleSkills: [{ name: 'Blood Frenzy', count: 999 }],
-    });
+    }).stats;
     expect(withToggle.WeaponDamage - base.WeaponDamage).toBe(300);
   });
 
@@ -90,7 +90,7 @@ describe('toggleSkills count — maxTimes toggles apply stacks (D1)', () => {
       character: CHAR,
       skillBars: { bar1: [{ skillId: 40132141 }] },
       toggleSkills: [{ name: 'Blood Frenzy' }],
-    });
+    }).stats;
     expect(clean.WeaponDamage).toBe(base.WeaponDamage);
   });
 });
@@ -100,7 +100,7 @@ describe('toggleSkills count — useCountForRegexVar toggles select the tier', (
   let baseMagicka: number;
 
   beforeAll(() => {
-    baseMagicka = calculateBuild({ character: CHAR }).Magicka;
+    baseMagicka = calculateBuild({ character: CHAR }).stats.Magicka;
   });
 
   it('count 0/1 keeps the minimum tier (1 keep = 38% Magicka)', () => {
@@ -109,7 +109,7 @@ describe('toggleSkills count — useCountForRegexVar toggles select the tier', (
         character: cyrodiil,
         passiveSkills: [39641],
         toggleSkills: [{ name: 'Emperor', count }],
-      });
+      }).stats;
       // baseMagicka (19104) × 0.38 = 7259
       expect(withEmperor.Magicka - baseMagicka).toBe(7259);
     }
@@ -120,7 +120,7 @@ describe('toggleSkills count — useCountForRegexVar toggles select the tier', (
       character: cyrodiil,
       passiveSkills: [39641],
       toggleSkills: [{ name: 'Emperor', count: 6 }],
-    });
+    }).stats;
     // baseMagicka (19104) × 0.75 = 14328
     expect(withEmperor.Magicka - baseMagicka).toBe(14328);
   });
@@ -130,7 +130,7 @@ describe('toggleSkills count — useCountForRegexVar toggles select the tier', (
       character: cyrodiil,
       passiveSkills: [39641],
       toggleSkills: [{ name: 'Emperor', count: 999 }],
-    });
+    }).stats;
     expect(withEmperor.Magicka - baseMagicka).toBe(14328);
   });
 });
@@ -141,7 +141,7 @@ describe('toggleSkills count — toggles without maxTimes ignore the count', () 
       character: CHAR,
       passiveSkills: [184918],
       toggleSkills: [{ name: 'Aegis of the Unseen', count: 7 }],
-    });
+    }).stats;
     expect(withAegis.PhysicalResist).toBe(1636);
     expect(withAegis.SpellResist).toBe(1636);
   });
@@ -149,11 +149,11 @@ describe('toggleSkills count — toggles without maxTimes ignore the count', () 
 
 describe('toggleSkills count — unknown toggle names are tolerated', () => {
   it('does not throw and applies no effect', () => {
-    const base = calculateBuild({ character: CHAR });
+    const base = calculateBuild({ character: CHAR }).stats;
     const withUnknown = calculateBuild({
       character: CHAR,
       toggleSkills: [{ name: 'Not A Real Toggle', count: 3 }],
-    });
+    }).stats;
     expect(withUnknown.Magicka).toBe(base.Magicka);
     expect(withUnknown.SpellDamage).toBe(base.SpellDamage);
   });

@@ -271,7 +271,7 @@ export function debugBuild(input: BuildInput): BuildDebugInfo {
 
   let stats: ComputedStats;
   try {
-    stats = calculateBuild(input);
+    stats = calculateBuild(input).stats;
   } finally {
     capturedTerms = stopStatTermCapture();
     if (typeof origGetInputValues === 'function') g.GetEsoInputValues = origGetInputValues;

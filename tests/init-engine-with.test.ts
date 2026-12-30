@@ -20,7 +20,7 @@ describe('initEsoEngineFromData', () => {
         level: 50,
         attributes: { health: 0, magicka: 64, stamina: 0 },
       },
-    });
+    }).stats;
     expect(stats.Health).toBe(16000);
     expect(stats.Magicka).toBe(19104);
     expect(stats.Stamina).toBe(12000);
@@ -42,7 +42,7 @@ describe('initEsoEngineFromData', () => {
         level: 50,
         attributes: { health: 0, magicka: 64, stamina: 0 },
       },
-    });
+    }).stats;
     expect(stats.Health).toBe(16000);
     expect(stats.Magicka).toBe(19104);
     expect(stats.Stamina).toBe(12000);

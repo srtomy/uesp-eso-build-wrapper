@@ -126,7 +126,7 @@ function runFixture(fixturePath: string) {
     passiveSkills,
     autoPassives,
     toggledSetBonuses,
-  });
+  }).stats;
 
   const raw = (result as any).raw as Record<string, number>;
 

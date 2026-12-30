@@ -45,7 +45,7 @@ The raw artifact is also exported as the `./vendor/uesp-data/uesp-game-data.json
 ```ts
 import { calculateBuild } from 'uesp-eso-build-wrapper';
 
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: {
     race: 'High Elf',
     class: 'Sorcerer',
@@ -60,7 +60,7 @@ console.log(stats.MagickaRegen); // 514
 console.log(stats.SpellDamage);  // 1000
 ```
 
-The result object also carries `stats.raw` — all 204 stats as a plain record. See [Reading the Output](/output).
+`calculateBuild()` returns `{ stats, setToggles }`; `stats.raw` carries all 204 stats as a plain record. See [Reading the Output](/output).
 
 ## Next steps
 

@@ -33,7 +33,7 @@ Payloads de item são por variante de level/quality — passe a variante que cas
 Mapeie cada item para um [EquipSlot](/api/type-aliases/EquipSlot):
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   items: {
     Chest: chestItem,
@@ -64,7 +64,7 @@ Os bônus de set são derivados automaticamente dos campos `setId`/`setBonus*` d
 Por padrão o `enchantDesc` do próprio item é usado. Para sobrescrever um encantamento (ex.: simular outra escolha de enchant), use `enchantOverrides`:
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   items: { Head: headItem, Hands: handsItem },
   enchantOverrides: {

@@ -234,10 +234,10 @@ const NORD_DK_64HEA = {
 describe('calculateBuild', () => {
   // ── 1. Baseline stats (golden regression) ───────────────────────────────────
   describe('baseline — High Elf Sorcerer lv50, 64 Magicka pts, no items', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      stats = calculateBuild({ character: HIGH_ELF_SORC_64MAG });
+      stats = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats;
     });
 
     it('Health = 16000  [formula: (300×50 + 1000)]', () => {
@@ -269,11 +269,11 @@ describe('calculateBuild', () => {
 
     beforeAll(() => {
       basePhysicalResist =
-        calculateBuild({ character: HIGH_ELF_SORC_64MAG }).raw['PhysicalResist'] ?? 0;
+        calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats.raw['PhysicalResist'] ?? 0;
       const withItem = calculateBuild({
         character: HIGH_ELF_SORC_64MAG,
         items: { Chest: JERKIN_OF_THE_DEPTHS },
-      });
+      }).stats;
       withItemPhysicalResist = withItem.raw['PhysicalResist'] ?? 0;
       withItemSpellResist = withItem.raw['SpellResist'] ?? 0;
     });
@@ -294,13 +294,13 @@ describe('calculateBuild', () => {
   // ── 3. Call isolation (A → B → A) ───────────────────────────────────────────
   describe('call isolation — character and item state resets between calls', () => {
     it('switching from one character to another and back yields the original stats', () => {
-      const a1 = calculateBuild({ character: HIGH_ELF_SORC_64MAG });
+      const a1 = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats;
 
       // Different character
       calculateBuild({ character: NORD_DK_64HEA });
 
       // Back to the first character — no bleed-through
-      const a2 = calculateBuild({ character: HIGH_ELF_SORC_64MAG });
+      const a2 = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats;
 
       expect(a2.Health).toBe(a1.Health);
       expect(a2.Magicka).toBe(a1.Magicka);
@@ -315,7 +315,7 @@ describe('calculateBuild', () => {
       });
 
       // Call WITHOUT items — Magicka must be the no-item baseline
-      const clean = calculateBuild({ character: HIGH_ELF_SORC_64MAG });
+      const clean = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats;
       expect(clean.Magicka).toBe(19104);
     });
   });
@@ -323,7 +323,7 @@ describe('calculateBuild', () => {
   // ── 4. Nord DK tank (golden regression) ─────────────────────────────────────
   describe('Nord Dragonknight tank — lv50, 64 Health pts, no items', () => {
     it('Health = 23808  [formula: (300×50 + 1000 + 122×64) with Nord bonus]', () => {
-      const stats = calculateBuild({ character: NORD_DK_64HEA });
+      const stats = calculateBuild({ character: NORD_DK_64HEA }).stats;
       expect(stats.Health).toBe(23808);
     });
   });
@@ -331,10 +331,10 @@ describe('calculateBuild', () => {
   // ── 5. Guard rails ───────────────────────────────────────────────────────────
   describe('guard rails', () => {
     it('level above 50 is clamped to 50 (same Health as an explicit lv50)', () => {
-      const lv50 = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).Health;
+      const lv50 = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats.Health;
       const lv99 = calculateBuild({
         character: { ...HIGH_ELF_SORC_64MAG, level: 99 },
-      }).Health;
+      }).stats.Health;
       expect(lv99).toBe(lv50);
     });
 
@@ -345,10 +345,10 @@ describe('calculateBuild', () => {
 
   // ── 6. Return value shape ────────────────────────────────────────────────────
   describe('ComputedStats return shape', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      stats = calculateBuild({ character: HIGH_ELF_SORC_64MAG });
+      stats = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats;
     });
 
     it('raw contains all computed stat IDs (at least 10)', () => {
@@ -378,13 +378,13 @@ describe('calculateBuild', () => {
 describe('calculateBuild with items', () => {
   // resource test
   describe('baseline — High Elf Sorcerer lv50, 64 Magicka pts', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
       stats = calculateBuild({
         character: HIGH_ELF_SORC_64MAG,
         items: { Chest: JERKIN_OF_THE_DEPTHS, Head: ANSUULS_HELMET },
-      });
+      }).stats;
     });
 
     it('Magicka = 19772  [formula: (220×50 + 1000 + 111×64) with High Elf bonus]', () => {
@@ -419,21 +419,21 @@ describe('calculateBuild with items', () => {
     let withBothPhysicalResist: number;
 
     beforeAll(() => {
-      const base = calculateBuild({ character: HIGH_ELF_SORC_64MAG });
+      const base = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats;
       basePhysicalResist = base.raw['PhysicalResist'] ?? 0;
       baseSpellResist = base.raw['SpellResist'] ?? 0;
 
       const withHead = calculateBuild({
         character: HIGH_ELF_SORC_64MAG,
         items: { Head: ANSUULS_HELMET },
-      });
+      }).stats;
       withHeadPhysicalResist = withHead.raw['PhysicalResist'] ?? 0;
       withHeadSpellResist = withHead.raw['SpellResist'] ?? 0;
 
       const withBoth = calculateBuild({
         character: HIGH_ELF_SORC_64MAG,
         items: { Chest: JERKIN_OF_THE_DEPTHS, Head: ANSUULS_HELMET },
-      });
+      }).stats;
       withBothPhysicalResist = withBoth.raw['PhysicalResist'] ?? 0;
     });
 
@@ -452,10 +452,10 @@ describe('calculateBuild with items', () => {
 
   // ── Critical section ──────────────────────────────────────────────────────────
   describe('critical — base SpellCrit, crit damage and CritResist', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      stats = calculateBuild({ character: HIGH_ELF_SORC_64MAG });
+      stats = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats;
     });
 
     it('SpellCrit = 0.1  [base 10% — High Elf Sorcerer with no extra CP]', () => {
@@ -481,23 +481,23 @@ describe('calculateBuild with items', () => {
 
   // ── Mundus Stone section ──────────────────────────────────────────────────────
   describe('mundus stone — The Apprentice (spell dmg) and The Tower (stamina)', () => {
-    let statsNoMundus: ReturnType<typeof calculateBuild>;
-    let statsApprentice: ReturnType<typeof calculateBuild>;
-    let statsApprenticeDivines: ReturnType<typeof calculateBuild>;
-    let statsTowerNord: ReturnType<typeof calculateBuild>;
+    let statsNoMundus: ReturnType<typeof calculateBuild>['stats'];
+    let statsApprentice: ReturnType<typeof calculateBuild>['stats'];
+    let statsApprenticeDivines: ReturnType<typeof calculateBuild>['stats'];
+    let statsTowerNord: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      statsNoMundus = calculateBuild({ character: HIGH_ELF_SORC_64MAG });
+      statsNoMundus = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats;
       statsApprentice = calculateBuild({
         character: { ...HIGH_ELF_SORC_64MAG, mundusStone: 'The Apprentice' },
-      });
+      }).stats;
       statsApprenticeDivines = calculateBuild({
         character: { ...HIGH_ELF_SORC_64MAG, mundusStone: 'The Apprentice' },
         items: { Chest: JERKIN_OF_THE_DEPTHS },
-      });
+      }).stats;
       statsTowerNord = calculateBuild({
         character: { ...NORD_DK_64HEA, mundusStone: 'The Tower' },
-      });
+      }).stats;
     });
 
     it('The Apprentice: SpellDamage = 1238  [base 1000 + magicka mundus bonus]', () => {
@@ -518,17 +518,17 @@ describe('calculateBuild with items', () => {
 
     it('mundus stone resets between calls  [no bleed-through from the previous call]', () => {
       calculateBuild({ character: { ...HIGH_ELF_SORC_64MAG, mundusStone: 'The Apprentice' } });
-      const clean = calculateBuild({ character: HIGH_ELF_SORC_64MAG });
+      const clean = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats;
       expect(clean.SpellDamage).toBe(statsNoMundus.SpellDamage);
     });
   });
 
   // ── Effective Power section ───────────────────────────────────────────────────
   describe('effective power — High Elf Sorcerer lv50, 64 Magicka, target lv66 resist=18200', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      stats = calculateBuild({ character: HIGH_ELF_SORC_64MAG });
+      stats = calculateBuild({ character: HIGH_ELF_SORC_64MAG }).stats;
     });
 
     it('EffectiveSpellPower = 2144  [formula: (round(19104/10.5) + 1000) × (1 + 0.1×0.5) × (1 - 0.276)]', () => {
@@ -1024,12 +1024,12 @@ const HIGH_ELF_SORC_CP160 = {
 describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
   // ── Items only (no CP2 injected) ──────────────────────────────────────────────
   describe('items without CP2 — enchants, armor, weapon and trait SpellCrit', () => {
-    let base: ReturnType<typeof calculateBuild>;
-    let withItems: ReturnType<typeof calculateBuild>;
+    let base: ReturnType<typeof calculateBuild>['stats'];
+    let withItems: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
-      withItems = calculateBuild({ character: HIGH_ELF_SORC_CP160, items: FULL_BUILD_ITEMS });
+      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
+      withItems = calculateBuild({ character: HIGH_ELF_SORC_CP160, items: FULL_BUILD_ITEMS }).stats;
     });
 
     // Magicka enchants: Chest 868 + Hands 351 + Legs 868 + Waist 351 + Feet 351 = 2789
@@ -1086,10 +1086,10 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
   //   base 0.10 + The Thief (1333×1.637/21912 ≈ 0.0996) + Precise (+0.072)
   //   + set bonuses (Order's Wrath 2pc+4pc+5pc, Slimecraw 1pc, etc.)
   describe('final stats — absolute values with 12 items, no CP2', () => {
-    let stats: ReturnType<typeof calculateBuild>;
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      stats = calculateBuild({ character: HIGH_ELF_SORC_CP160, items: FULL_BUILD_ITEMS });
+      stats = calculateBuild({ character: HIGH_ELF_SORC_CP160, items: FULL_BUILD_ITEMS }).stats;
     });
 
     it('Magicka = 21893  [base 19104 + enchants: 868+351+868+351+351 = 2789]', () => {
@@ -1131,10 +1131,10 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
 
   // ── CP2 node injection — delta tests ─────────────────────────────────────────
   describe('CP2 node injection — delta per node', () => {
-    let withItems: ReturnType<typeof calculateBuild>;
+    let withItems: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      withItems = calculateBuild({ character: HIGH_ELF_SORC_CP160, items: FULL_BUILD_ITEMS });
+      withItems = calculateBuild({ character: HIGH_ELF_SORC_CP160, items: FULL_BUILD_ITEMS }).stats;
     });
 
     // Rule 38750 — Grants N Max Magicka per stage
@@ -1148,7 +1148,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
             isUnlocked: true,
           },
         },
-      });
+      }).stats;
       expect(withCP.Magicka - withItems.Magicka).toBe(1000);
     });
 
@@ -1163,7 +1163,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
             isUnlocked: true,
           },
         },
-      });
+      }).stats;
       expect(withCP.Magicka - withItems.Magicka).toBe(500);
     });
 
@@ -1179,7 +1179,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
             isUnlocked: true,
           },
         },
-      });
+      }).stats;
       expect(withCP.SpellCritDamage - withItems.SpellCritDamage).toBeCloseTo(0.1, 10);
     });
 
@@ -1194,7 +1194,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
             isUnlocked: true,
           },
         },
-      });
+      }).stats;
       expect(withCP.SpellResist - withItems.SpellResist).toBe(1000);
       expect(withCP.PhysicalResist - withItems.PhysicalResist).toBe(1000);
     });
@@ -1210,7 +1210,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
             isUnlocked: true,
           },
         },
-      });
+      }).stats;
       expect(withCP.SpellPenetration - withItems.SpellPenetration).toBe(800);
     });
 
@@ -1229,7 +1229,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
             isUnlocked: true,
           },
         },
-      });
+      }).stats;
       expect(withCP.Magicka - withItems.Magicka).toBe(1500);
     });
 
@@ -1242,17 +1242,20 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
           141744: { description: 'Grants 1 Max Magicka per stage. Current bonus: 5000' },
         },
       });
-      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160, items: FULL_BUILD_ITEMS });
+      const clean = calculateBuild({
+        character: HIGH_ELF_SORC_CP160,
+        items: FULL_BUILD_ITEMS,
+      }).stats;
       expect(clean.Magicka).toBe(withItems.Magicka);
     });
   });
 
   // ── CP nodes — buildRules.cp rules (ESO_CPEFFECT_MATCHES) ─────────────────
   describe('CP nodes — buildRules.cp rules (ESO_CPEFFECT_MATCHES)', () => {
-    let base: ReturnType<typeof calculateBuild>;
+    let base: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      base = calculateBuild({ character: HIGH_ELF_SORC_CP160, items: FULL_BUILD_ITEMS });
+      base = calculateBuild({ character: HIGH_ELF_SORC_CP160, items: FULL_BUILD_ITEMS }).stats;
     });
 
     // Rule 38750: Grants N Max Magicka per stage → Magicka (Item)
@@ -1263,7 +1266,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         championPointNodes: {
           38750: { description: 'Grants 1 Max Magicka per stage. Current bonus: 1000' },
         },
-      });
+      }).stats;
       expect(withCP.Magicka - base.Magicka).toBe(1000);
     });
 
@@ -1275,7 +1278,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         championPointNodes: {
           39163: { description: 'Grants 1 Max Health per stage. Current bonus: 500' },
         },
-      });
+      }).stats;
       expect(withCP.Health - base.Health).toBe(500);
     });
 
@@ -1287,7 +1290,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         championPointNodes: {
           39150: { description: 'Increases your Max Stamina by 1 per stage. Current bonus: 800' },
         },
-      });
+      }).stats;
       expect(withCP.Stamina - base.Stamina).toBe(800);
     });
 
@@ -1300,7 +1303,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         championPointNodes: {
           39173: { description: 'Grants 1 Critical Chance per stage. Current bonus: 657' },
         },
-      });
+      }).stats;
       const expectedDelta = 657 / 21912;
       expect(withCP.SpellCrit - base.SpellCrit).toBeCloseTo(expectedDelta, 5);
       expect(withCP.WeaponCrit - base.WeaponCrit).toBeCloseTo(expectedDelta, 5);
@@ -1317,7 +1320,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
               'Increases your Weapon and Spell Damage by 1 per stage. Current bonus: 129',
           },
         },
-      });
+      }).stats;
       expect(withCP.SpellDamage - base.SpellDamage).toBe(129);
       expect(withCP.WeaponDamage - base.WeaponDamage).toBe(129);
     });
@@ -1330,7 +1333,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         championPointNodes: {
           39171: { description: 'Grants 1 Offensive Penetration per stage. Current bonus: 800' },
         },
-      });
+      }).stats;
       expect(withCP.SpellPenetration - base.SpellPenetration).toBe(800);
       expect(withCP.PhysicalPenetration - base.PhysicalPenetration).toBe(800);
     });
@@ -1343,7 +1346,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         championPointNodes: {
           39165: { description: 'Grants 1.0 Armor per stage. Current bonus: 1000' },
         },
-      });
+      }).stats;
       expect(withCP.SpellResist - base.SpellResist).toBe(1000);
       expect(withCP.PhysicalResist - base.PhysicalResist).toBe(1000);
     });
@@ -1359,7 +1362,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
               'Increases your Critical Damage and Critical Healing done by 1% per stage. Current bonus: 10',
           },
         },
-      });
+      }).stats;
       expect(withCP.SpellCritDamage - base.SpellCritDamage).toBeCloseTo(0.1, 10);
     });
 
@@ -1372,7 +1375,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
           38750: { description: 'Grants 26 Max Magicka per stage. Current bonus: 1300' },
           39163: { description: 'Grants 1 Max Health per stage. Current bonus: 500' },
         },
-      });
+      }).stats;
       expect(withCP.Magicka - base.Magicka).toBe(1300);
       expect(withCP.Health - base.Health).toBe(500);
     });
@@ -1386,7 +1389,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
           38750: { description: 'Grants 26 Max Magicka per stage. Current bonus: 1300' },
           39163: { description: 'Grants 28 Max Health per stage. Current bonus: 1400' },
         },
-      });
+      }).stats;
       expect(withCP.Magicka).toBe(21272);
       expect(withCP.Health).toBe(17400);
     });
@@ -1400,7 +1403,10 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
           38750: { description: 'Grants 1 Max Magicka per stage. Current bonus: 9999' },
         },
       });
-      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160, items: FULL_BUILD_ITEMS });
+      const clean = calculateBuild({
+        character: HIGH_ELF_SORC_CP160,
+        items: FULL_BUILD_ITEMS,
+      }).stats;
       expect(clean.Magicka).toBe(base.Magicka);
     });
   });
@@ -1409,11 +1415,11 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
   // buildRules.set (367 rules) + UpdateEsoItemSets() apply set bonuses automatically
   // via g_EsoBuildSetData when items with setName/setBonusDescN are injected.
   describe("set bonus — Order's Wrath 5 pieces (2pc+3pc+4pc+5pc)", () => {
-    let base: ReturnType<typeof calculateBuild>;
-    let stats: ReturnType<typeof calculateBuild>;
+    let base: ReturnType<typeof calculateBuild>['stats'];
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       // 5 identical pieces with all setBonusDesc filled in
       const ow = (id: string, equipType: string): UespItemApiData => ({
         itemId: id,
@@ -1449,7 +1455,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
           Hands: ow('4', '13'),
           Legs: ow('5', '9'),
         },
-      });
+      }).stats;
     });
 
     it('SpellCrit rises +0.103003 (2pc+4pc+5pc: 657+657+943 = 2257 Crit)', () => {
@@ -1466,11 +1472,11 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
   });
 
   describe('set bonus — Whorl of the Depths 4 pieces (2pc+4pc)', () => {
-    let base: ReturnType<typeof calculateBuild>;
-    let stats: ReturnType<typeof calculateBuild>;
+    let base: ReturnType<typeof calculateBuild>['stats'];
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       const whorl = (id: string, equipType: string): UespItemApiData => ({
         itemId: id,
         armorRating: '1396',
@@ -1504,7 +1510,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
           Legs: whorl('3', '9'),
           Waist: whorl('4', '8'),
         },
-      });
+      }).stats;
     });
 
     it('SpellDamage rises +258 (2pc+4pc: 2×+129 Weapon and Spell Damage)', () => {
@@ -1514,11 +1520,11 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
 
   describe('set bonus — Slimecraw 1 piece (1pc: +657 Crit + Divines boost to The Thief)', () => {
     it('SpellCrit rises +0.035506 (657 Crit + Divines 9.1% on The Thief)', () => {
-      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       const stats = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         items: { Head: SLIMECRAW_MASK },
-      });
+      }).stats;
       // Delta includes: 657 Critical Chance + Divines trait boost (9.1%) on the The Thief mundus
       expect(stats.SpellCrit - base.SpellCrit).toBeCloseTo(0.035506, 5);
     });
@@ -1530,15 +1536,15 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
   // The engine uses buildRules.abilitydesc (17 rules) to extract the values:
   //   "Max Health by N" → Health; "Max Magicka by N" → Magicka; "Magicka Recovery by N" → MagickaRegen
   describe("food buff — items.Food (Witchmother's Potent Brew)", () => {
-    let base: ReturnType<typeof calculateBuild>;
-    let stats: ReturnType<typeof calculateBuild>;
+    let base: ReturnType<typeof calculateBuild>['stats'];
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       stats = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         items: { Food: WITCHMOTHERS_POTENT_BREW },
-      });
+      }).stats;
     });
 
     it('Magicka rises +2856', () => {
@@ -1554,22 +1560,22 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
     });
 
     it('no bleed-through — call without Food keeps no bonus', () => {
-      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       expect(clean.Magicka).toBe(base.Magicka);
     });
   });
 
   // ── Drink buff (type '5') ─────────────────────────────────────────────────────
   describe("drink buff — items.Food type '5' (Dubious Camoran Throne)", () => {
-    let base: ReturnType<typeof calculateBuild>;
-    let stats: ReturnType<typeof calculateBuild>;
+    let base: ReturnType<typeof calculateBuild>['stats'];
+    let stats: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       stats = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         items: { Food: DUBIOUS_CAMORAN_THRONE },
-      });
+      }).stats;
     });
 
     it('Stamina rises +3576', () => {
@@ -1589,7 +1595,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
     });
 
     it('no bleed-through — call without drink keeps no bonus', () => {
-      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       expect(clean.Stamina).toBe(base.Stamina);
     });
   });
@@ -1604,10 +1610,10 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
   //
   // baseSkillIds obtained via listAvailableToggleSkills().find(t => t.name === X).baseSkillId
   describe('Cyrodiil toggle skills — stat deltas', () => {
-    let base: ReturnType<typeof calculateBuild>;
+    let base: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
     });
 
     // Emperor: +38% Magicka/Health/Stamina (1 keep = 38%)
@@ -1617,7 +1623,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         character: { ...HIGH_ELF_SORC_CP160, cyrodiil: true },
         passiveSkills: [39641],
         toggleSkills: ['Emperor'],
-      });
+      }).stats;
       expect(withEmperor.Magicka - base.Magicka).toBe(7259);
     });
 
@@ -1627,7 +1633,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         character: { ...HIGH_ELF_SORC_CP160, cyrodiil: true },
         passiveSkills: [39644],
         toggleSkills: ['Domination'],
-      });
+      }).stats;
       expect(withDomination.MagickaRegen).toBeGreaterThan(base.MagickaRegen);
     });
 
@@ -1637,7 +1643,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         character: { ...HIGH_ELF_SORC_CP160, cyrodiil: true },
         passiveSkills: [39259],
         toggleSkills: ['Combat Medic'],
-      });
+      }).stats;
       expect(withMedic.HealingDone).toBeGreaterThan(base.HealingDone);
     });
 
@@ -1647,7 +1653,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         character: { ...HIGH_ELF_SORC_CP160, cyrodiil: true },
         passiveSkills: [39248],
         toggleSkills: ['Continuous Attack'],
-      });
+      }).stats;
       expect(withCA.MagickaRegen).toBeGreaterThan(base.MagickaRegen);
     });
 
@@ -1657,7 +1663,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         character: HIGH_ELF_SORC_CP160,
         passiveSkills: [39641],
         toggleSkills: ['Emperor'],
-      });
+      }).stats;
       expect(withoutCyrodiil.Magicka).toBe(base.Magicka);
     });
 
@@ -1667,7 +1673,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         passiveSkills: [39641],
         toggleSkills: ['Emperor'],
       });
-      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       expect(clean.Magicka).toBe(base.Magicka);
     });
   });
@@ -1682,10 +1688,10 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
   //   "While a beneficial Soldier of Apocrypha ability is active on you,
   //    increase your Physical and Spell Resistance by 1636."
   describe('non-Cyrodiil toggle skills — stat deltas', () => {
-    let base: ReturnType<typeof calculateBuild>;
+    let base: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
     });
 
     it('Aegis of the Unseen: PhysicalResist +1636 and SpellResist +1636', () => {
@@ -1693,7 +1699,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         character: HIGH_ELF_SORC_CP160,
         passiveSkills: [184918],
         toggleSkills: ['Aegis of the Unseen'],
-      });
+      }).stats;
       expect(withAegis.PhysicalResist - base.PhysicalResist).toBe(1636);
       expect(withAegis.SpellResist - base.SpellResist).toBe(1636);
     });
@@ -1702,7 +1708,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
       const withoutPassive = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         toggleSkills: ['Aegis of the Unseen'],
-      });
+      }).stats;
       expect(withoutPassive.PhysicalResist).toBe(base.PhysicalResist);
     });
 
@@ -1712,7 +1718,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         passiveSkills: [184918],
         toggleSkills: ['Aegis of the Unseen'],
       });
-      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       expect(clean.PhysicalResist).toBe(base.PhysicalResist);
     });
   });
@@ -1725,10 +1731,10 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
   // ESO_ACTIVEEFFECT_MATCHES (36 rules) matches the description of the skill on the bar
   // e dispara o efeito (buffId → buff rule → stat delta).
   describe('skillBars — active-skill-on-bar effects', () => {
-    let base: ReturnType<typeof calculateBuild>;
+    let base: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
     });
 
     // Roar (32633) is one of the few active skills whose update-51 tooltip still
@@ -1741,7 +1747,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
       const withRoar = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         skillBars: { bar1: [{ skillId: 32633 }] },
-      });
+      }).stats;
       expect(withRoar.WeaponCrit - base.WeaponCrit).toBeCloseTo(2629 / 21912, 5);
     });
 
@@ -1758,14 +1764,14 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
       const withInferno = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         skillBars: { bar1: [{ skillId: 28967 }] },
-      });
+      }).stats;
       expect(withInferno.SpellCrit - base.SpellCrit).toBeCloseTo(0, 5);
       expect(withInferno.WeaponCrit - base.WeaponCrit).toBeCloseTo(0, 5);
     });
 
     it('skill on the bar resets between calls  [no bleed-through]', () => {
       calculateBuild({ character: HIGH_ELF_SORC_CP160, skillBars: { bar1: [{ skillId: 32633 }] } });
-      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       expect(clean.SpellCrit).toBeCloseTo(base.SpellCrit, 5);
     });
 
@@ -1775,11 +1781,11 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         character: HIGH_ELF_SORC_CP160,
         skillBars: { bar1: [{ skillId: 32633 }] },
         activeBuffs: ['Major Prophecy'],
-      });
+      }).stats;
       const withBuffOnly = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         activeBuffs: ['Major Prophecy'],
-      });
+      }).stats;
       // Both must have the same SpellCrit (Major Prophecy applies 1×)
       expect(withBoth.SpellCrit).toBeCloseTo(withBuffOnly.SpellCrit, 5);
     });
@@ -1826,17 +1832,17 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
 
   // ── activeBuffs — effect on calculation ─────────────────────────────────────
   describe('activeBuffs — effect on calculated stats', () => {
-    let base: ReturnType<typeof calculateBuild>;
+    let base: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
     });
 
     it('Major Prophecy raises SpellCrit by +2629/21912 ≈ +0.11998', () => {
       const withBuff = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         activeBuffs: ['Major Prophecy'],
-      });
+      }).stats;
       expect(withBuff.SpellCrit - base.SpellCrit).toBeCloseTo(2629 / 21912, 5);
     });
 
@@ -1844,7 +1850,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
       const withBuff = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         activeBuffs: ['Minor Force'],
-      });
+      }).stats;
       expect(withBuff.SpellCritDamage - base.SpellCritDamage).toBeCloseTo(0.1, 5);
     });
 
@@ -1852,7 +1858,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
       const withBuff = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         activeBuffs: ['Major Force'],
-      });
+      }).stats;
       expect(withBuff.SpellCritDamage - base.SpellCritDamage).toBeCloseTo(0.2, 5);
     });
 
@@ -1860,7 +1866,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
       const withBuff = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         activeBuffs: ['Major Sorcery'],
-      });
+      }).stats;
       expect(withBuff.SpellDamage).toBeGreaterThan(base.SpellDamage);
     });
 
@@ -1869,7 +1875,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         character: HIGH_ELF_SORC_CP160,
         activeBuffs: ['Major Prophecy', 'Major Force'],
       });
-      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      const clean = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       expect(clean.SpellCrit).toBeCloseTo(base.SpellCrit, 5);
       expect(clean.SpellCritDamage).toBeCloseTo(base.SpellCritDamage, 5);
     });
@@ -1878,7 +1884,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
       const withBoth = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         activeBuffs: ['Major Prophecy', 'Minor Prophecy'],
-      });
+      }).stats;
       const expectedDelta = (2629 + 1314) / 21912;
       expect(withBoth.SpellCrit - base.SpellCrit).toBeCloseTo(expectedDelta, 5);
     });
@@ -2004,14 +2010,14 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
   // is about XP gain — data issue, not a code bug.
   describe('autoPassives — automatic application of racial and class passives', () => {
     it('High Elf + autoPassives raises Magicka vs base', () => {
-      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
-      const withAuto = calculateBuild({ character: HIGH_ELF_SORC_CP160, autoPassives: true });
+      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
+      const withAuto = calculateBuild({ character: HIGH_ELF_SORC_CP160, autoPassives: true }).stats;
       expect(withAuto.Magicka).toBeGreaterThan(base.Magicka);
     });
 
     it('High Elf + autoPassives raises SpellDamage vs base (Spell Recharge)', () => {
-      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
-      const withAuto = calculateBuild({ character: HIGH_ELF_SORC_CP160, autoPassives: true });
+      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
+      const withAuto = calculateBuild({ character: HIGH_ELF_SORC_CP160, autoPassives: true }).stats;
       expect(withAuto.SpellDamage).toBeGreaterThan(base.SpellDamage);
     });
 
@@ -2023,8 +2029,8 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         attributes: { health: 0, magicka: 64, stamina: 0 },
         championPoints: 160,
       };
-      const base = calculateBuild({ character: nordChar });
-      const withAuto = calculateBuild({ character: nordChar, autoPassives: true });
+      const base = calculateBuild({ character: nordChar }).stats;
+      const withAuto = calculateBuild({ character: nordChar, autoPassives: true }).stats;
       expect(withAuto.Stamina).toBeGreaterThan(base.Stamina);
     });
 
@@ -2037,16 +2043,16 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         championPoints: 160,
       };
       const nordChar = { ...highElfChar, race: 'Nord' };
-      const highElf = calculateBuild({ character: highElfChar, autoPassives: true });
-      const nord = calculateBuild({ character: nordChar, autoPassives: true });
+      const highElf = calculateBuild({ character: highElfChar, autoPassives: true }).stats;
+      const nord = calculateBuild({ character: nordChar, autoPassives: true }).stats;
       // High Elf gets Magicka bonuses; Nord does not
       expect(highElf.Magicka).toBeGreaterThan(nord.Magicka);
     });
 
     it('autoPassives does not affect calls without autoPassives  [no bleed-through]', () => {
-      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       calculateBuild({ character: HIGH_ELF_SORC_CP160, autoPassives: true });
-      const after = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      const after = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       expect(after.Magicka).toBe(base.Magicka);
     });
 
@@ -2055,12 +2061,15 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
       const terminalIds = listRacialPassives('High Elf')
         .filter((p) => p.rank === p.maxRank)
         .map((p) => p.abilityId);
-      const withAutoOnly = calculateBuild({ character: HIGH_ELF_SORC_CP160, autoPassives: true });
+      const withAutoOnly = calculateBuild({
+        character: HIGH_ELF_SORC_CP160,
+        autoPassives: true,
+      }).stats;
       const withBoth = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         autoPassives: true,
         passiveSkills: terminalIds,
-      });
+      }).stats;
       // Same IDs — no double-application
       expect(withBoth.Magicka).toBe(withAutoOnly.Magicka);
     });
@@ -2113,19 +2122,22 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
   // (Light, Medium or Heavy). Max 3 types = +6%.
   describe('Undaunted Mettle — passive depending on equipped armor types', () => {
     it('Mettle without items: no delta (0 armor types)', () => {
-      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
-      const withMettle = calculateBuild({ character: HIGH_ELF_SORC_CP160, passiveSkills: [55386] });
+      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
+      const withMettle = calculateBuild({
+        character: HIGH_ELF_SORC_CP160,
+        passiveSkills: [55386],
+      }).stats;
       expect(withMettle.Magicka).toBe(base.Magicka);
     });
 
     it('Mettle with 1 armor type: delta = +2% Magicka', () => {
       // 1 armor type (light) → +2% × 1 = 2% of base Magicka (19104 × 0.02 ≈ 382)
-      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 });
+      const base = calculateBuild({ character: HIGH_ELF_SORC_CP160 }).stats;
       const withMettleAndItems = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         passiveSkills: [55386],
         items: { Chest: JERKIN_OF_THE_DEPTHS }, // 1 Light Armor piece
-      });
+      }).stats;
       const delta = withMettleAndItems.Magicka - base.Magicka;
       // delta includes enchant (868) + Mettle bonus (~382); Mettle ≈ 2% of base Magicka
       expect(delta).toBeGreaterThan(868); // greater than the enchant alone
@@ -2134,12 +2146,12 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
     it('Mettle with 2 armor types: delta = +764 Magicka (4% of 19104)', () => {
       // Bare items (no enchant) to isolate exactly the Mettle delta
       const items = { Chest: BARE_LIGHT_CHEST, Head: BARE_HEAVY_HEAD };
-      const without = calculateBuild({ character: HIGH_ELF_SORC_CP160, items });
+      const without = calculateBuild({ character: HIGH_ELF_SORC_CP160, items }).stats;
       const withMettle = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         items,
         passiveSkills: [55386],
-      });
+      }).stats;
       expect(withMettle.Magicka - without.Magicka).toBe(764);
     });
 
@@ -2149,12 +2161,12 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
         Shoulders: BARE_MEDIUM_SHOULDERS,
         Head: BARE_HEAVY_HEAD,
       };
-      const without = calculateBuild({ character: HIGH_ELF_SORC_CP160, items });
+      const without = calculateBuild({ character: HIGH_ELF_SORC_CP160, items }).stats;
       const withMettle = calculateBuild({
         character: HIGH_ELF_SORC_CP160,
         items,
         passiveSkills: [55386],
-      });
+      }).stats;
       expect(withMettle.Magicka - without.Magicka).toBe(1146);
     });
   });
@@ -2171,18 +2183,18 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
       attributes: { health: 0, magicka: 64, stamina: 0 },
       championPoints: 160,
     };
-    let noMundus: ReturnType<typeof calculateBuild>;
-    let oneThief: ReturnType<typeof calculateBuild>;
+    let noMundus: ReturnType<typeof calculateBuild>['stats'];
+    let oneThief: ReturnType<typeof calculateBuild>['stats'];
 
     beforeAll(() => {
-      noMundus = calculateBuild({ character: BASE_CHAR });
-      oneThief = calculateBuild({ character: { ...BASE_CHAR, mundusStone: 'The Thief' } });
+      noMundus = calculateBuild({ character: BASE_CHAR }).stats;
+      oneThief = calculateBuild({ character: { ...BASE_CHAR, mundusStone: 'The Thief' } }).stats;
     });
 
     it('mundusStone2 = The Thief doubles the SpellCrit bonus', () => {
       const twoThief = calculateBuild({
         character: { ...BASE_CHAR, mundusStone: 'The Thief', mundusStone2: 'The Thief' },
-      });
+      }).stats;
       const delta1 = oneThief.SpellCrit - noMundus.SpellCrit;
       const delta2 = twoThief.SpellCrit - noMundus.SpellCrit;
       expect(delta2).toBeCloseTo(delta1 * 2, 4);
@@ -2191,7 +2203,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
     it('different mundusStone + mundusStone2 apply both effects', () => {
       const dualMundus = calculateBuild({
         character: { ...BASE_CHAR, mundusStone: 'The Thief', mundusStone2: 'The Apprentice' },
-      });
+      }).stats;
       // The Thief → SpellCrit; The Apprentice → SpellDamage
       expect(dualMundus.SpellCrit).toBeGreaterThan(noMundus.SpellCrit);
       expect(dualMundus.SpellDamage).toBeGreaterThan(noMundus.SpellDamage);
@@ -2201,7 +2213,7 @@ describe('full build — High Elf Sorcerer CP160, 12 items, The Thief', () => {
       calculateBuild({
         character: { ...BASE_CHAR, mundusStone: 'The Thief', mundusStone2: 'The Thief' },
       });
-      const clean = calculateBuild({ character: { ...BASE_CHAR, mundusStone: 'The Thief' } });
+      const clean = calculateBuild({ character: { ...BASE_CHAR, mundusStone: 'The Thief' } }).stats;
       expect(clean.SpellCrit).toBeCloseTo(oneThief.SpellCrit, 4);
     });
   });
@@ -2225,6 +2237,14 @@ describe('calculateBuild set toggles', () => {
     Hands: ANSUULS_HELMET,
     Legs: ANSUULS_HELMET,
   };
+
+  it('returns stats and setToggles in one result envelope', () => {
+    const result = calculateBuild({ character, items: ANSUUL_5PC });
+
+    expect(Object.keys(result).sort()).toEqual(['setToggles', 'stats']);
+    expect(Object.keys(result.stats.raw)).toHaveLength(204);
+    expect(result.setToggles).toHaveLength(2);
+  });
 
   it('lists the toggles that apply to the equipped set', () => {
     const { setToggles } = calculateBuild({ character, items: ANSUUL_5PC });
@@ -2252,15 +2272,15 @@ describe('calculateBuild set toggles', () => {
 
   it('does not apply a toggle whose set is not equipped', () => {
     const items = { Chest: JERKIN_OF_THE_DEPTHS };
-    const withoutToggle = calculateBuild({ character, items });
-    const withToggle = calculateBuild({
+    const withoutToggle = calculateBuild({ character, items }).stats;
+    const { stats: withToggle, setToggles } = calculateBuild({
       character,
       items,
       toggledSetBonuses: ["Ansuul's Torment"],
     });
 
     expect(withToggle.raw.DamageDone).toBe(withoutToggle.raw.DamageDone);
-    expect(withToggle.setToggles).toEqual([]);
+    expect(setToggles).toEqual([]);
   });
 
   it('returns a snapshot that later calculations do not mutate', () => {
@@ -2282,7 +2302,7 @@ describe('calculateBuild set toggles', () => {
     const MINOR_SLAYER = 0.05;
 
     it('base DamageDone comes from the 3-piece Minor Slayer', () => {
-      const { raw } = calculateBuild({ character, items: ANSUUL_5PC });
+      const { raw } = calculateBuild({ character, items: ANSUUL_5PC }).stats;
       expect(raw.DamageDone).toBeCloseTo(MINOR_SLAYER, 5);
     });
 
@@ -2291,7 +2311,7 @@ describe('calculateBuild set toggles', () => {
         character,
         items: ANSUUL_5PC,
         toggledSetBonuses: ["Ansuul's Torment"],
-      });
+      }).stats;
       expect(raw.DamageDone).toBeCloseTo(MINOR_SLAYER + 0.07, 5);
     });
 
@@ -2300,7 +2320,7 @@ describe('calculateBuild set toggles', () => {
         character,
         items: ANSUUL_5PC,
         toggledSetBonuses: ["Ansuul's Torment", "Ansuul's Torment (Bonus Damage)"],
-      });
+      }).stats;
       expect(raw.DamageDone).toBeCloseTo(MINOR_SLAYER + 0.14, 5);
     });
   });
@@ -2363,38 +2383,38 @@ describe('toggledSetBonusCounts', () => {
   });
 
   it('multiplies the effect by the count', () => {
-    const off = calculateBuild({ character, items: fivePieces });
+    const off = calculateBuild({ character, items: fivePieces }).stats;
     const withStacks = calculateBuild({
       character,
       items: fivePieces,
       toggledSetBonuses: ["Sergeant's Mail"],
       toggledSetBonusCounts: { "Sergeant's Mail": 4 },
-    });
+    }).stats;
 
     expect(withStacks.raw.HATwoHand - off.raw.HATwoHand).toBeCloseTo(119 * 4, 5);
   });
 
   it('contributes nothing without a count (UESP default 0)', () => {
-    const off = calculateBuild({ character, items: fivePieces });
+    const off = calculateBuild({ character, items: fivePieces }).stats;
     const noCount = calculateBuild({
       character,
       items: fivePieces,
       toggledSetBonuses: ["Sergeant's Mail"],
-    });
+    }).stats;
 
     expect(noCount.raw.HATwoHand).toBe(off.raw.HATwoHand);
   });
 
   it('clamps the count to maxTimes (UESP editor number input)', () => {
-    const off = calculateBuild({ character, items: fivePieces });
-    const overMax = calculateBuild({
+    const off = calculateBuild({ character, items: fivePieces }).stats;
+    const { stats: overMax, setToggles: overMaxToggles } = calculateBuild({
       character,
       items: fivePieces,
       toggledSetBonuses: ["Sergeant's Mail"],
       toggledSetBonusCounts: { "Sergeant's Mail": 99 },
     });
 
-    expect(overMax.setToggles[0]?.count).toBe(4);
+    expect(overMaxToggles[0]?.count).toBe(4);
     expect(overMax.raw.HATwoHand - off.raw.HATwoHand).toBeCloseTo(119 * 4, 5);
   });
 });

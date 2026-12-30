@@ -4,10 +4,10 @@ title: Reading the Output
 
 # Reading the Output
 
-`calculateBuild()` returns a [`CalculatedBuild`](/api/interfaces/CalculatedBuild) object — the computed stats plus `setToggles`.
+`calculateBuild()` returns a [`BuildCalculationResult`](/api/interfaces/BuildCalculationResult) envelope — `{ stats, setToggles }`. `stats` is the [`ComputedStats`](/api/interfaces/ComputedStats) object (named stats plus `raw`).
 
 ```ts
-const stats = calculateBuild({ character: { /* ... */ } });
+const { stats, setToggles } = calculateBuild({ character: { /* ... */ } });
 ```
 
 ## Named stats
@@ -70,7 +70,7 @@ Each entry is a [`ComputedStatMeta`](/api/interfaces/ComputedStatMeta):
 
 Entries come in the engine's display order: category by category, then ascending `idx` within each category. Requires `initEsoEngineFromData()`.
 
-## Applicable set toggles: `stats.setToggles`
+## Applicable set toggles: `setToggles`
 
 Some set bonuses are conditional in a way the engine cannot infer (e.g. "after interrupting an enemy", "out of combat"). The UESP Build Editor exposes them as manual checkboxes. `calculateBuild()` reports which of them apply to the current build:
 

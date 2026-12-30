@@ -26,8 +26,8 @@ beforeAll(() => {
 
 describe('calculateBuild input branches', () => {
   it('accepts items without optional set fields', () => {
-    expect(() =>
-      calculateBuild({ character: CHARACTER, items: { Chest: EMPTY_ITEM } }),
+    expect(
+      () => calculateBuild({ character: CHARACTER, items: { Chest: EMPTY_ITEM } }).stats,
     ).not.toThrow();
     const item = (global as any).g_EsoBuildItemData.Chest;
     expect(item.setBonusCount1).toBe('-1');
@@ -103,13 +103,13 @@ describe('calculateBuild input branches', () => {
   });
 
   it('retains a CP node marked locked without applying it', () => {
-    const base = calculateBuild({ character: { ...CHARACTER, championPoints: 160 } });
+    const base = calculateBuild({ character: { ...CHARACTER, championPoints: 160 } }).stats;
     const locked = calculateBuild({
       character: { ...CHARACTER, championPoints: 160 },
       championPointNodes: {
         '141744': { points: 50, isUnlocked: false },
       },
-    });
+    }).stats;
 
     expect((global as any).g_EsoCpData['141744'].isUnlocked).toBe(false);
     expect(locked.Magicka).toBe(base.Magicka);

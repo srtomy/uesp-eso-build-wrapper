@@ -7,7 +7,7 @@ title: Character
 `BuildInput.character` is the only required input. It describes the character sheet as it would be set in the UESP Build Editor.
 
 ```ts
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: {
     race: 'Nord',
     class: 'Dragonknight',
@@ -52,7 +52,7 @@ const passives = [
   ...listClassPassives('Dragonknight'),
 ].map((p) => p.abilityId);
 
-const stats = calculateBuild({
+const { stats } = calculateBuild({
   character: { /* ... */ },
   passiveSkills: passives,
 });
