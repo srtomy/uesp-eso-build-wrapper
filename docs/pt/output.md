@@ -110,3 +110,28 @@ console.log(info.statSources.SpellDamage); // quem setou SpellDamage, em ordem
 ```
 
 Ele roda o mesmo cálculo — use em testes ou debug local, não em caminhos de produção.
+
+### Breakdown por stat (`statDetails`)
+
+O `debugBuild()` também devolve `statDetails`: para cada stat computado, a mesma decomposição de fórmula que o painel "Detalhes" da UESP mostra — o `value` final, o `preCapValue` (após arredondamento, antes dos caps de min/max) e os `terms` em ordem (um por operando da fórmula, sem os operadores):
+
+```ts
+const stamina = info.statDetails.Stamina;
+// {
+//   value: 19104,
+//   preCapValue: 19104,
+//   terms: [
+//     { expression: "220 * Level + 1000", text: "12000", prefix: "", value: 12000 },
+//     { expression: "111 * Attribute.Stamina", text: "+7104", prefix: "+", value: 7104 },
+//     // ...
+//     { expression: "1 + Skill.Stamina + Buff.Stamina", text: "x1", prefix: "x", value: 1 },
+//   ],
+// }
+```
+
+- **Diagnóstico e volátil entre patches** — os tokens de `expression` vêm do `stat.compute` do próprio engine e podem mudar entre patches do ESO; não construa recursos estáveis em cima deles.
+- **Os termos são operandos, não uma conta passo a passo** — produtos, arredondamento após `*` e caps de min/max acontecem dentro do engine; somar os termos não reproduz o `value`.
+- **Precisão de exibição** — operandos não inteiros são capturados do texto renderizado pelo engine (`toFixed(3)`), então `value` tem no máximo 3 casas decimais. `text` é o rótulo pronto para exibir (`+7104`, `x1`, `-1`); `prefix` e `value` são sua leitura estruturada.
+- Em falha de fórmula `value` é `"ERR"` e `preCapValue` é `null`; uma dependência com falha pode cascatear `NaN` nos stats dependentes (o mesmo `NaN` exibido em `computedStats`); quando nenhum texto de operando foi capturado para o stat, `terms` é `[]`.
+- `preCapValue` é o valor do engine após arredondamento e antes dos caps de min/max; com os dados de jogo atualmente empacotados os caps são inertes, então hoje ele é igual a `value`.
+- A formatação final de exibição (`%`, sufixo, arredondamento, título) continua vindo de [`listComputedStatMeta()`](/api/functions/listComputedStatMeta) — igual ao `stats.raw`.

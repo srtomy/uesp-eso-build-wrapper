@@ -20,7 +20,6 @@ const srcExclude = [
   '**/CI-PIPELINE.md',
   '**/reference.md',
   '**/research/**',
-  '**/plans/**',
 ];
 
 interface NavSidebar {

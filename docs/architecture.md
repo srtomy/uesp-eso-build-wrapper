@@ -76,7 +76,7 @@ g_EsoComputedStats (every stat's .value updated in place)
 CalculatedBuild (named keys + raw record with all 204 stats + setToggles)
 ```
 
-`debugBuild(input)` runs the same calculation and additionally returns every input value per category and which source contributed each stat — a diagnostic tool for investigating discrepancies, not a production path.
+`debugBuild(input)` runs the same calculation and additionally returns every input value per category, which source contributed each stat, and the per-stat formula breakdown (`statDetails`) — a diagnostic tool for investigating discrepancies, not a production path.
 
 ## No reimplementation of ESO formulas
 

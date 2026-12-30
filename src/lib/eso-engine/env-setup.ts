@@ -47,12 +47,79 @@ export function resetDomValues(): void {
 }
 
 // ---------------------------------------------------------------------------
+// Per-operand stat formula capture (debugBuild's statDetails)
+//
+// UpdateEsoComputedStat renders every operand of a stat formula as
+// `prefix + value` through `$(computeElements[i]).text(...)`, where
+// computeElements = $("#esoidStat_<statId>").find(".esotbStatComputeValue")
+// (esoEditBuild.js:4572,4641-4644). The mock below records those writes only
+// while capture is active, so debugBuild can expose the engine's own numbers
+// without reimplementing any formula (D1).
+// ---------------------------------------------------------------------------
+
+/** Captured texts keyed by statId → operand index; `null` when capture is off. */
+let statTermCapture: Map<string, Map<number, string>> | null = null;
+
+/** Starts recording `.esotbStatComputeValue` writes (used by debugBuild). */
+export function startStatTermCapture(): void {
+  statTermCapture = new Map();
+}
+
+/** Stops recording and returns the captured operand texts per stat. */
+export function stopStatTermCapture(): Map<string, Map<number, string>> {
+  const captured = statTermCapture ?? new Map<string, Map<number, string>>();
+  statTermCapture = null;
+  return captured;
+}
+
+/**
+ * Mock for `element.find(".esotbStatComputeValue")` on a stat element.
+ * The engine only indexes it per operand (`computeElements[computeIndex]`);
+ * the returned chain mirrors `.text(...)` writes into the capture map.
+ */
+function createComputeElementsMock(statId: string): any {
+  const elements = new Map<number, any>();
+  const elementAt = (index: number): any => {
+    let element = elements.get(index);
+    if (!element) {
+      element = createChainMock();
+      element.text = (v?: string) => {
+        if (v !== undefined) {
+          if (statTermCapture) {
+            let byIndex = statTermCapture.get(statId);
+            if (!byIndex) {
+              byIndex = new Map();
+              statTermCapture.set(statId, byIndex);
+            }
+            byIndex.set(index, String(v));
+          }
+          return element;
+        }
+        return '';
+      };
+      elements.set(index, element);
+    }
+    return element;
+  };
+
+  return new Proxy({} as Record<string, unknown>, {
+    get(_target, prop) {
+      if (typeof prop === 'string' && /^\d+$/.test(prop)) return elementAt(Number(prop));
+      return undefined;
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // jQuery ($) mock
 // The engine uses: $("#id").val(), .prop("checked"), .find(), .children(),
 // .text(), .html(), .each(), .on(), .length
 // We need .length >= 1 so UpdateEsoComputedStat does not return
 // early on the check: if (element.length == 0) return false;
 // ---------------------------------------------------------------------------
+
+/** Chains created by createChainMock(), recognized by $() so it returns them as-is. */
+const mockChains = new WeakSet<object>();
 
 function createChainMock(id?: string): any {
   // Proxy returning `chain` for any unknown method, avoiding "not a function"
@@ -99,7 +166,10 @@ function createChainMock(id?: string): any {
       if (v !== undefined) return chain;
       return id ? (domTextStore.get(id) ?? '') : '';
     },
-    find: (_sel: string) => createChainMock(),
+    find: (sel: string) =>
+      sel === '.esotbStatComputeValue' && id?.startsWith('esoidStat_')
+        ? createComputeElementsMock(id.slice('esoidStat_'.length))
+        : createChainMock(),
     children: (_sel?: string) => createChainMock(),
     parent: () => createChainMock(),
     prev: () => createChainMock(id ? id + '_prev' : undefined),
@@ -146,10 +216,16 @@ function createChainMock(id?: string): any {
       return chain;
     },
   };
-  return new Proxy(chain, handler);
+  const proxy = new Proxy(chain, handler);
+  mockChains.add(proxy);
+  return proxy;
 }
 function createJQueryMock() {
   const $ = function (selectorOrEl: any, _ctx?: any): any {
+    // Accept our own mock chains as elements, e.g. $(computeElements[i]).text(...)
+    if (selectorOrEl && typeof selectorOrEl === 'object' && mockChains.has(selectorOrEl)) {
+      return selectorOrEl;
+    }
     if (typeof selectorOrEl !== 'string') return createChainMock();
     // Extract the ID from the "#myId" selector
     const idMatch = selectorOrEl.match(/^#([\w-]+)$/);

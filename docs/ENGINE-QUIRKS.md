@@ -200,6 +200,79 @@ the UESP author himself marks `86` as *"Best estimate so far"* (a heuristic, not
 
 ---
 
+## 6. Stat breakdown (`statDetails`): operands, not a fold
+
+`debugBuild().statDetails` exposes the engine's own per-stat formula breakdown (the
+UESP "Detalhes" panel) without re-evaluating any formula in the wrapper. Each
+`g_EsoComputedStats[statId].compute` is an RPN token array: operands plus the
+operators `*`, `+`, `-`. `UpdateEsoComputedStat` (`esoEditBuild.js:4556-4677`)
+evaluates it with `eval` and writes each **operand** to `.esotbStatComputeValue`
+as `prefix + value` (`:4641-4644`). The wrapper records those writes through the
+DOM mock (`env-setup.ts`, `startStatTermCapture`) and pairs them with the operand
+tokens in `compute` order, omitting the operators.
+
+Things that trip readers up:
+
+- **Prefixes follow the next token, not the value's sign.**
+  `UpdateEsoComputedStat` picks the prefix from `compute[i+1]` (`:4631-4634`):
+  `+` before `+` only when the value is non-negative, `-` before `-` (even if the
+  value is negative → text `--5`), `x` before `*`. A negative operand followed by
+  `+` renders as `"-5"` with `prefix: ""` and `value: -5` — not `-` + `5`.
+- **Terms are operands, not a step-by-step fold.** Products, rounding after `*`
+  (`:4587-4596`) and min/max caps (`:4666-4667`) happen inside the engine while
+  folding the RPN stack. Summing the terms does not reproduce `value`;
+  `preCapValue` is the engine's value after rounding and before caps.
+- **Min/max caps are inert with the bundled artifact.** The engine clamps with
+  `stat.min` / `stat.max` (`:4666-4667`), but `vendor/uesp-data/uesp-game-data.json`
+  stores `minimumValue` / `maximumValue` and `loader.ts:60` injects the artifact
+  as-is — so `stat.min`/`stat.max` are `undefined` for every real stat and
+  `preCapValue` currently always equals `value`. `tests/stat-details.test.ts`'s
+  `__CappedTermTest` exercises the engine cap branch only by setting `min`/`max`
+  on a synthetic stat. This is a pre-existing data-shape gap (`wrapper/game-data`);
+  if the artifact/loader ever populates `min`/`max`, caps start firing and golden
+  values may shift (D3 — update with justification).
+- **3-decimal display precision on terms.** Non-integer operands are rendered with
+  `toFixed(3)` (`:4636-4639`) before the DOM write; a term's `value` is parsed from
+  that text, so the underlying double is not exposed for terms. The stat-level
+  `value`/`preCapValue` are the engine's own full-precision numbers, not parsed
+  from text. Re-evaluating `compute` in the wrapper to recover term precision
+  would violate D1.
+- **`ERR` leaves `preCapValue` stale and can cascade `NaN`.** On formula failure
+  the engine sets `stat.value = "ERR"` and returns before assigning `preCapValue`
+  (`:4649-4661`). `g_EsoComputedStats` is a singleton across calls (D4), and the
+  reset block zeroes both fields (`calculator.ts:188-200`), so the global holds
+  `0`/leftover data — never `null`. `statDetails` normalizes `value === "ERR"` to
+  `preCapValue: null`; `computedStats`/`raw` omit `"ERR"` stats, `statDetails`
+  reports them explicitly. The same error string is fed back into dependent stats'
+  `eval` (`inputValues[statId] = error` at `:4655`), so a dependent formula can
+  evaluate to `NaN` (e.g. `PhysicalResist` → `"ERR"` makes `HealthRegen`'s
+  `PhysicalResist + SpellResist` operand `NaN`); those keep the same `NaN` in
+  `value`/`preCapValue` and in `computedStats`/`raw`. Any non-numeric engine
+  leftover other than `"ERR"` normalizes to `"ERR"`.
+- **Hook dependency degrades softly.** Capture relies on `UpdateEsoComputedStat`
+  finding `#esoidStat_<statId> .esotbStatComputeValue` and writing `.text(...)`.
+  If a future engine stops writing those elements, `terms` becomes `[]` (no
+  throw); a partial capture keeps the operands with `text: ""`, `value: null`.
+  Every stat (deferred or not) is evaluated once per pass; the `statId`-keyed map
+  keeps the captured text regardless of evaluation order. State is reset per
+  `debugBuild()` call and restored in `finally`.
+
+**Decision:** `statDetails` lives on `debugBuild()` only (`BuildDebugInfo`), not
+on `calculateBuild()`. `compute` tokens are upstream, patch-volatile formula
+internals — an unstable diagnostic contract; the normal path stays untouched.
+
+**File references:**
+- `vendor/uesp-esochardata/resources/esoEditBuild.js:4556-4677` — `UpdateEsoComputedStat`
+- `vendor/uesp-esochardata/resources/esoEditBuild.js:4631-4639` — prefix + `toFixed(3)`
+- `vendor/uesp-esochardata/resources/esoEditBuild.js:4641-4644` — `.esotbStatComputeValue` writes
+- `vendor/uesp-esochardata/resources/esoEditBuild.js:4649-4667` — `ERR` path, `preCapValue`, caps
+- `vendor/uesp-esochardata/resources/esoEditBuild.js:4412` — `inputValues[name]` merge feeding `ERR` to dependents
+- `src/lib/eso-engine/env-setup.ts` — `.esotbStatComputeValue` capture mock
+- `src/lib/eso-engine/debug.ts` — `StatDetail` / `StatTermDetail` / `statDetails`
+- `src/lib/eso-engine/loader.ts:60` — artifact injected as-is (`minimumValue` not `min`)
+
+---
+
 ## Debugging workflow
 
 ```ts
@@ -209,6 +282,7 @@ const snap = debugBuild(input);
 // snap.inputValues       — all inputValues at time of call
 // snap.cpNodes           — CP node state
 // snap.statSources       — per-stat breakdown
+// snap.statDetails       — per-stat formula terms (operands as the engine renders them)
 ```
 
 See `src/lib/eso-engine/debug.ts` for the full snapshot shape.
