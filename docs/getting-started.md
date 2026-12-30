@@ -6,7 +6,7 @@ title: Getting Started
 
 ## Requirements
 
-- **Node.js >= 24** (see `engines` in package.json)
+- **Node.js >= 26** (see `engines` in package.json)
 
 ## Installation
 

@@ -109,7 +109,7 @@ Known limitations (confirmed in code):
 - Results follow the vendored engine + game data versions — stale data means stale formulas.
 - Browser-born design: global state, singleton init, sync execution.
 - Large datasets live in memory after init; init has a one-time cost, subsequent builds are cheap.
-- Node.js >= 24 required; bundlers/serverless must explicitly include `vendor/**` (see [Troubleshooting](/troubleshooting)).
+- Node.js >= 26 required; bundlers/serverless must explicitly include `vendor/**` (see [Troubleshooting](/troubleshooting)).
 
 ## Updating UESP data and engine
 

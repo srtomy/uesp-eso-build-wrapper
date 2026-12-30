@@ -27,7 +27,7 @@
     "url": "https://github.com/srtomy/uesp-eso-build-wrapper/issues"
   },
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
   },
   "main": "dist/lib/eso-engine/index.js",
   "types": "dist/lib/eso-engine/index.d.ts",

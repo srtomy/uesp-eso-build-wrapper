@@ -6,7 +6,7 @@
 [![Docs](https://img.shields.io/badge/docs-online-2564eb)](https://srtomy.github.io/uesp-eso-build-wrapper/)
 [![Bundlephobia](https://img.shields.io/bundlephobia/minzip/uesp-eso-build-wrapper)](https://bundlephobia.com/package/uesp-eso-build-wrapper)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Node >=24](https://img.shields.io/badge/node-%3E%3D24-brightgreen)](https://nodejs.org/en/download/)
+[![Node >=26](https://img.shields.io/badge/node-%3E%3D26-brightgreen)](https://nodejs.org/en/download/)
 
 > **Leia em [Português (BR)](README.pt-BR.md).**
 
@@ -114,7 +114,7 @@ Full documentation is available in **English** and **Português (BR)** at
 
 - Behavior follows the vendored UESP engine version — updating ESO patch support means updating the vendored scripts + game data and running the tests.
 - The engine was written for browsers around global state; the wrapper adapts it to Node.js (singleton init, synchronous calls). No concurrency guarantees beyond what the engine itself provides — see [Troubleshooting](https://srtomy.github.io/uesp-eso-build-wrapper/troubleshooting).
-- Requires Node.js >= 24. Bundlers/serverless need explicit `vendor/**` inclusion (documented in Troubleshooting).
+- Requires Node.js >= 26. Bundlers/serverless need explicit `vendor/**` inclusion (documented in Troubleshooting).
 
 ## License
 

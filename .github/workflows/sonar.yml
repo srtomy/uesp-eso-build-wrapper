@@ -2,9 +2,9 @@ name: SonarCloud
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
-    branches: [main, develop]
+    branches: [main]
 
 permissions:
   contents: read
@@ -32,10 +32,10 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Use Node.js 24.x
+      - name: Use Node.js 26.x
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: 26.x
           cache: npm
 
       - name: Install dependencies

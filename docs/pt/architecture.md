@@ -109,7 +109,7 @@ Limitações conhecidas (confirmadas no código):
 - Os resultados seguem as versões vendored do motor + game data — dados desatualizados significam fórmulas desatualizadas.
 - Design nascido no browser: estado global, init singleton, execução síncrona.
 - Datasets grandes vivem em memória após o init; o init tem um custo único, builds seguintes são baratas.
-- Node.js >= 24 obrigatório; bundlers/serverless precisam incluir `vendor/**` explicitamente (ver [Solução de Problemas](/pt/troubleshooting)).
+- Node.js >= 26 obrigatório; bundlers/serverless precisam incluir `vendor/**` explicitamente (ver [Solução de Problemas](/pt/troubleshooting)).
 
 ## Atualizando dados e motor da UESP
 

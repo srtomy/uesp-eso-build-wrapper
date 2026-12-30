@@ -21,10 +21,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Use Node.js 22.x
+      - name: Use Node.js 26.x
         uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 26.x
           cache: npm
 
       - name: Install dependencies
@@ -43,10 +43,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Use Node.js 22.x
+      - name: Use Node.js 26.x
         uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 26.x
           cache: npm
 
       - name: Install dependencies
@@ -63,9 +63,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Latest Node LTS only (Krypton). Node 20 reached EOL 2026-04;
-        # re-add lines to `engines`/this matrix together.
-        node-version: [24.x]
+        # Latest Node LTS only (Lithium). `engines` and this matrix move together.
+        node-version: [26.x]
 
     steps:
       - uses: actions/checkout@v7
@@ -82,19 +81,19 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Test
-        if: matrix.node-version != '24.x'
+        if: matrix.node-version != '26.x'
         run: npm test
 
       - name: Test with coverage
-        if: matrix.node-version == '24.x'
+        if: matrix.node-version == '26.x'
         run: npm run test:coverage
 
       - name: Coverage summary
-        if: matrix.node-version == '24.x'
+        if: matrix.node-version == '26.x'
         run: node scripts/coverage-summary.mjs
 
       - name: Upload coverage report
-        if: matrix.node-version == '24.x'
+        if: matrix.node-version == '26.x'
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
@@ -105,7 +104,7 @@ jobs:
       # Upload lcov to Codecov (badge/PR comments). Non-blocking: Sonar is the
       # coverage merge gate; a transient Codecov outage must not fail CI.
       - name: Upload coverage to Codecov
-        if: matrix.node-version == '24.x'
+        if: matrix.node-version == '26.x'
         # codecov/codecov-action@v7.2.0 — pinned to commit SHA
         # (third-party actions must not float on mutable tags: SonarCloud S7637)
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32
@@ -122,10 +121,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Use Node.js 22.x
+      - name: Use Node.js 26.x
         uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 26.x
           cache: npm
 
       - name: Install dependencies
@@ -136,7 +135,7 @@ jobs:
 
       # dist/ is not committed (gitignored), so there is no drift to diff here;
       # the `package` job validates the build output (publint / attw / test:esm /
-      # npm publish --dry-run).
+      # npm pack --dry-run).
 
   package:
     name: package
@@ -147,10 +146,10 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Use Node.js 22.x
+      - name: Use Node.js 26.x
         uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 26.x
           cache: npm
 
       - name: Install dependencies
@@ -167,9 +166,9 @@ jobs:
       - name: attw (type declarations)
         # The package is ESM-only (exports["."] → { types, default }). attw's
         # node16-from-CJS leg is ignored via the npm script (cjs-resolves-to-esm):
-        # attw models Node 16 semantics, but engines >= 24 resolves require(esm).
+        # attw models Node 16 semantics, but engines >= 26 resolves require(esm).
         # no-resolution is ignored too: the ./cp-gate subpath is exports-only, so
-        # the (irrelevant, engines >= 24) node10 resolver cannot see it. See
+        # the (irrelevant, engines >= 26) node10 resolver cannot see it. See
         # docs/CI-PIPELINE.md §5.
         run: npm run attw
 
@@ -180,8 +179,8 @@ jobs:
         # a golden build.
         run: npm run test:esm
 
-      - name: npm publish dry run (files allowlist)
-        run: npm publish --dry-run
+      - name: npm pack dry run (files allowlist)
+        run: npm pack --dry-run
 
   security:
     name: security
@@ -190,10 +189,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Use Node.js 22.x
+      - name: Use Node.js 26.x
         uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 26.x
           cache: npm
 
       - name: Install dependencies
@@ -209,10 +208,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Use Node.js 22.x
+      - name: Use Node.js 26.x
         uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 26.x
           cache: npm
 
       - name: Install dependencies
