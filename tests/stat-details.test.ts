@@ -3,6 +3,7 @@ import { calculateBuild, debugBuild, initEsoEngineFromData } from '../src/lib/es
 import type { BuildInput } from '../src/lib/eso-engine';
 import { loadInitData } from '../src/lib/eso-engine/game-data';
 import type { EngineStatEntry } from '../src/lib/eso-engine/engine-globals';
+import { stopStatTermCapture } from '../src/lib/eso-engine/env-setup';
 
 const BUILD: BuildInput = {
   character: {
@@ -197,6 +198,89 @@ describe('debugBuild statDetails', () => {
 
     const restored = debugBuild(BUILD);
     expect(restored.statDetails.Stamina.terms.length).toBeGreaterThan(1);
+  });
+
+  it('stopStatTermCapture is safe when no capture is active', () => {
+    expect(stopStatTermCapture().size).toBe(0);
+  });
+
+  it('handles partial captures, odd prefixes and synthetic stat values', () => {
+    const stats = engineStats() as unknown as Record<string, any>;
+    const g = globalThis as unknown as Record<string, any>;
+    const originalUpdate = g.UpdateEsoComputedStatsList_Real;
+    const originalDollar = g.$;
+
+    const makeStat = (statId: string, compute: string[]) => ({
+      statId,
+      title: statId,
+      compute,
+      value: 0,
+      preCapValue: 0,
+    });
+    stats.__PartialTest = makeStat('__PartialTest', ['1', '2', '+']);
+    stats.__EmptyTextTest = makeStat('__EmptyTextTest', ['1', '1', '+']);
+    stats.__MulTest = makeStat('__MulTest', ['2', '3', '*']);
+    stats.__SubTest = makeStat('__SubTest', ['10', '5', '-']);
+    stats.__WeirdValue = { ...makeStat('__WeirdValue', ['1']), value: 'oops', preCapValue: 'oops' };
+    stats.__WeirdPreCap = { ...makeStat('__WeirdPreCap', ['1']), value: 5, preCapValue: 'oops' };
+    stats.__NonObject = 'not-an-object';
+
+    g.UpdateEsoComputedStatsList_Real = () => {
+      const partial = originalDollar('#esoidStat___PartialTest').find('.esotbStatComputeValue');
+      partial[0].text('1');
+
+      const empty = originalDollar('#esoidStat___EmptyTextTest').find('.esotbStatComputeValue');
+      empty[0].text('');
+
+      const mul = originalDollar('#esoidStat___MulTest').find('.esotbStatComputeValue');
+      mul[0].text('2');
+      mul[1].text('3');
+      // Second access to the same index reuses the cached element; .text() with
+      // no argument takes the getter branch; non-index properties hit the proxy
+      // guard and return undefined.
+      expect(mul[0].text()).toBe('');
+      expect(mul.length).toBeUndefined();
+      expect(mul[Symbol.toStringTag]).toBeUndefined();
+
+      const sub = originalDollar('#esoidStat___SubTest').find('.esotbStatComputeValue');
+      sub[0].text('10');
+      sub[1].text('5');
+    };
+
+    try {
+      const debug = debugBuild(BUILD);
+
+      expect(debug.statDetails.__PartialTest.terms).toEqual([
+        { expression: '1', text: '1', prefix: '', value: 1 },
+        { expression: '2', text: '', prefix: '', value: null },
+      ]);
+      expect(debug.statDetails.__EmptyTextTest.terms[0]).toEqual({
+        expression: '1',
+        text: '',
+        prefix: '',
+        value: null,
+      });
+      expect(debug.statDetails.__MulTest.terms).toEqual([
+        { expression: '2', text: '2', prefix: '', value: 2 },
+        { expression: '3', text: '3', prefix: '', value: 3 },
+      ]);
+      expect(debug.statDetails.__SubTest.terms).toEqual([
+        { expression: '10', text: '10', prefix: '', value: 10 },
+        { expression: '5', text: '5', prefix: '', value: 5 },
+      ]);
+      expect(debug.statDetails.__WeirdValue).toMatchObject({ value: 'ERR', preCapValue: null });
+      expect(debug.statDetails.__WeirdPreCap).toMatchObject({ value: 5, preCapValue: null });
+      expect(debug.statDetails.__NonObject).toBeUndefined();
+    } finally {
+      g.UpdateEsoComputedStatsList_Real = originalUpdate;
+      delete stats.__PartialTest;
+      delete stats.__EmptyTextTest;
+      delete stats.__MulTest;
+      delete stats.__SubTest;
+      delete stats.__WeirdValue;
+      delete stats.__WeirdPreCap;
+      delete stats.__NonObject;
+    }
   });
 
   it('resets the capture between calls and restores it after an error', () => {

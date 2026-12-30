@@ -310,7 +310,8 @@ export function debugBuild(input: BuildInput): BuildDebugInfo {
     }));
   }
 
-  const statDetails = buildStatDetails(g.g_EsoComputedStats ?? {}, capturedTerms);
+  // calculateBuild() succeeded, so g_EsoComputedStats was initialized by it.
+  const statDetails = buildStatDetails(g.g_EsoComputedStats!, capturedTerms);
 
   return {
     computedStats: stats.raw,
