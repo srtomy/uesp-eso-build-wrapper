@@ -187,7 +187,7 @@ export function calculateBuild(input: BuildInput): BuildCalculationResult {
   // Validate subclass/Class Mastery input before touching any engine state
   // (throws on invalid) and resolve the swapped slots for the injection
   // step below.
-  const subclassValidation = validateSubclasses(character, declaredPassiveIds, skillBars);
+  const subclassValidation = validateSubclasses(input, declaredPassiveIds);
 
   // ─── GLOBAL STATE RESET ───────────────────────────────────────────────────
   // All resets in one place — makes leaks between calls easier to spot.
@@ -1191,10 +1191,10 @@ function collectPassiveIds(input: BuildInput): Set<number> {
  * requires "Not using the Subclassing system").
  */
 function validateSubclasses(
-  character: BuildInput['character'],
+  input: BuildInput,
   passiveIds: Set<number>,
-  skillBars?: BuildInput['skillBars'],
 ): { data: ClassSubclassData; swapped: SwappedSlot[] } | undefined {
+  const { character, skillBars, toggleSkills } = input;
   const data = classSubclassData(character.class);
 
   // Class Mastery picks are declared in character.classMastery only — an id
@@ -1279,7 +1279,9 @@ function validateSubclasses(
   // In game, swapping a line un-purchases its skills (EsoResetSkillLine in
   // esoskills.js deletes them from the engine's passive/active data). The
   // engine itself has no guard against owning skills of a replaced line, so
-  // the wrapper rejects them here, naming the skill and the line.
+  // the wrapper rejects them here — across all three injection paths
+  // (passiveSkills, skillBars and toggleSkills, which carries class actives
+  // like Grim Focus) — naming the skill and the line.
   if (swapped.length > 0) {
     const skills = engineGlobals().g_SkillsData ?? {};
     const replacedLines = new Map<number, SubclassSlot>();
@@ -1308,10 +1310,24 @@ function validateSubclasses(
         checkSkill(barSlot.morphSkillId ?? barSlot.skillId, `skillBars.${barName}[${i}]`);
       }
     }
+    // Toggles carry class actives too: resolve each enabled toggle's base
+    // skill and apply the same rule. Toggles without a resolvable base skill
+    // (non-class lines, unknown names) are skipped.
+    for (const toggle of toggleSkills ?? []) {
+      const name = typeof toggle === 'string' ? toggle : toggle.name;
+      const base = engineGlobals().g_EsoBuildToggledSkillData?.[name]?.matchData?.baseSkillId;
+      const baseSkillId = typeof base === 'number' || typeof base === 'string' ? Number(base) : NaN;
+      if (Number.isFinite(baseSkillId) && baseSkillId > 0) {
+        checkSkill(baseSkillId, 'toggleSkills');
+      }
+    }
   }
 
   // ── Class Mastery (a system parallel to subclassing) ─────────────────────
   if (classMastery) {
+    // Guard malformed runtime input (a bare `classMastery: {}`): an absent
+    // pick list behaves as no picks rather than throwing a bare TypeError.
+    const picks = classMastery.passives ?? [];
     // Exclusive with subclassing — even with no picks, declaring the system
     // alongside a swapped slot is a contradictory build.
     if (swapped.length > 0) {
@@ -1324,14 +1340,14 @@ function validateSubclasses(
           'the subclass slots',
       );
     }
-    if (classMastery.passives.length > 2) {
+    if (picks.length > 2) {
       throw new Error(
         `[eso-engine] character.classMastery.passives: choose at most 2 of the 5 ` +
-          `${character.class} Class Mastery passives, got ${classMastery.passives.length}`,
+          `${character.class} Class Mastery passives, got ${picks.length}`,
       );
     }
     const seen = new Set<number>();
-    for (const id of classMastery.passives) {
+    for (const id of picks) {
       if (!data.classMasteryPassiveIds.has(id)) {
         throw new Error(
           `[eso-engine] character.classMastery.passives: ${id} is not a ${character.class} ` +

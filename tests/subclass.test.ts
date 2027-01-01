@@ -19,6 +19,7 @@ import {
   listClassMasteryPassives,
   listClassSkillLines,
   type BuildInput,
+  type ClassMasteryChoice,
   type SubclassSlot,
   type SubclassSlots,
 } from '../src/lib/eso-engine';
@@ -419,6 +420,16 @@ describe('classMastery validation', () => {
     ).toThrow(/declare Class Mastery picks in character\.classMastery/i);
   });
 
+  it('treats a malformed classMastery without passives as no picks (no TypeError)', () => {
+    // A runtime caller ignoring the types must not get a bare TypeError.
+    expect(
+      () =>
+        calculateBuild({
+          character: { ...DRAGONKNIGHT, classMastery: {} as ClassMasteryChoice },
+        }).stats,
+    ).not.toThrow();
+  });
+
   it('applies a direct-effect pick on a clean build (injected through the passive path)', () => {
     // Nightblade 263605 "Above and Beyond": Increases your Critical Damage
     // and Healing by 25% — verified against the engine (relative to the same
@@ -487,6 +498,36 @@ describe('replaced class skill line validation', () => {
           skillBars: { bar1: [{ skillId: 20657, morphSkillId: 20660, morphIndex: 1 }] },
         }).stats,
     ).toThrow(/skillBars\.bar1\[0\].*belongs to "Ardent Flame", replaced by slot1/i);
+  });
+
+  it('rejects a toggle skill of a replaced line', () => {
+    // Grim Focus (61902) is an Assassination active delivered through the
+    // toggle path — Nightblade slot1 swaps Assassination.
+    const nightblade: BuildInput['character'] = {
+      ...character('Nightblade'),
+      subclasses: { slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' } },
+    };
+    expect(
+      () =>
+        calculateBuild({
+          character: nightblade,
+          toggleSkills: ['Grim Focus'],
+        }).stats,
+    ).toThrow(/toggleSkills: "Grim Focus".*belongs to "Assassination", replaced by slot1/i);
+  });
+
+  it('allows toggles of non-class lines alongside a subclass', () => {
+    const nightblade: BuildInput['character'] = {
+      ...character('Nightblade'),
+      subclasses: { slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' } },
+    };
+    expect(
+      () =>
+        calculateBuild({
+          character: nightblade,
+          toggleSkills: ['War Horn'],
+        }).stats,
+    ).not.toThrow();
   });
 
   it('allows skills of the lines that stay and of the incoming line', () => {
