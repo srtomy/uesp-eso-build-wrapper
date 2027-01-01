@@ -96,7 +96,7 @@ adquiridas numa UI.
 
 ## Subclass (Update 44+)
 
-Um personagem pode substituir até **2 das suas 3** linhas de classe por linhas de outras classes. Passe as linhas subclassadas em `character.subclasses`, com chave pelo slot de subclass da UESP (`slot1`–`slot3` — os mesmos campos `SubclassN`/`SubclassSkillLineN` que o editor da UESP salva):
+Um personagem pode substituir até **2 das suas 3** linhas de classe por linhas de outras classes — a escolha de quais é dele. Passe o quadro das linhas de classe em `character.subclasses`, com chave por **slot semântico**: `slotN` é a N-ésima linha real da classe em ordem alfabética, `Class Mastery` excluída (Dragonknight: slot1 = Ardent Flame, slot2 = Draconic Power, slot3 = Earthen Heart).
 
 ```ts
 import { calculateBuild } from 'uesp-eso-build-wrapper';
@@ -108,8 +108,10 @@ const { stats } = calculateBuild({
     level: 50,
     attributes: { health: 0, magicka: 0, stamina: 64 },
     subclasses: {
-      slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' },
-      slot3: { fromClass: 'Nightblade', skillLine: 'Shadow' },
+      // forma canônica: os três slots, bases explícitas
+      slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' }, // troca Ardent Flame
+      slot2: { fromClass: 'Dragonknight', skillLine: 'Draconic Power' }, // base — original fica
+      slot3: { fromClass: 'Dragonknight', skillLine: 'Earthen Heart' }, // base
     },
   },
 });
@@ -117,8 +119,9 @@ const { stats } = calculateBuild({
 
 O que os slots significam:
 
-- `slotN` é o `skilllineindex` da UESP: a posição da linha de classe na lista de linhas da classe ordenada **alfabeticamente**, incluindo `Class Mastery`. Um dos slots 1–3 é sempre ocupado por `Class Mastery` (slot 1 para Arcanist/Sorcerer, slot 2 para as demais classes) e não pode ser subclassado — então cada classe tem dois slots utilizáveis, e a linha alfabeticamente última (índice 4) não tem campo `SubclassN`.
-- `fromClass` não pode ser a classe do personagem, não pode repetir entre slots, e `skillLine` tem de pertencer a `fromClass` (nunca `Class Mastery`). Violações lançam um `Error` descritivo antes do cálculo rodar.
+- Uma entrada com `fromClass` = a **própria** classe do personagem é uma **base**: a linha original daquela posição fica, e `skillLine` tem de corresponder a ela. Omitir o slot ou passar `null` é a mesma coisa (forma tersa) — a forma canônica acima apenas deixa o quadro completo explícito.
+- Uma entrada de **outra** classe troca aquela linha: `skillLine` tem de pertencer a `fromClass` e nunca pode ser `Class Mastery`. No máximo 2 slots podem ser trocados (uma linha original tem de ficar), e a mesma classe de origem não pode ser usada duas vezes.
+- Skills de uma linha **trocada** são desaprendidas no jogo — passivas ou skills de barra de uma linha trocada lançam um `Error` descritivo antes do cálculo rodar. Skills das linhas que ficam e das linhas de entrada são permitidas.
 
 Use `listClassSkillLines(className)` para ver o slot de cada linha da classe:
 
@@ -128,9 +131,33 @@ import { listClassSkillLines } from 'uesp-eso-build-wrapper';
 listClassSkillLines('Dragonknight');
 // [
 //   { skillLine: 'Ardent Flame', subclassSlot: 1 },
-//   { skillLine: 'Draconic Power', subclassSlot: 3 },
-//   { skillLine: 'Earthen Heart', subclassSlot: null }, // sem campo SubclassN (índice 4 da UESP)
+//   { skillLine: 'Draconic Power', subclassSlot: 2 },
+//   { skillLine: 'Earthen Heart', subclassSlot: 3 },
 // ]
 ```
 
-Os dados injetados mapeiam 1:1 para o `g_EsoBuildSubclassData` do engine (e para os campos `SubclassN`/`SubclassSkillLineN` do save da UESP). O `debugBuild()` expõe os slots injetados em `subclasses`.
+Os números dos slots são uma semântica do wrapper — **não** mapeiam 1:1 para os campos do save da UESP. Internamente, cada slot trocado é traduzido para o campo da UESP da linha substituída; a linha alfabeticamente última (índice 4 da UESP, sem campo `SubclassN` lá) viaja pelo campo de `Class Mastery` que o editor da UESP nunca preenche — seguro porque o motor só compara nomes de linhas (`IsEsoSkillSubclassed`, apenas custo). O `debugBuild().subclasses` lê de volta o quadro completo dos três slots do engine, para você conferir o que foi injetado.
+
+## Class Mastery (Update 44+)
+
+A Class Mastery é um sistema **paralelo** ao subclass: escolha no máximo **2 das 5** passivas de Class Mastery da classe. O jogo exige *não estar usando o sistema de subclass* — declarar `classMastery` junto com qualquer slot trocado de subclass lança erro.
+
+```ts
+import { listClassMasteryPassives } from 'uesp-eso-build-wrapper';
+
+const { stats } = calculateBuild({
+  character: {
+    race: 'Dark Elf',
+    class: 'Dragonknight',
+    level: 50,
+    attributes: { health: 0, magicka: 0, stamina: 64 },
+    classMastery: {
+      passives: listClassMasteryPassives('Dragonknight').slice(0, 2).map((p) => p.abilityId),
+    },
+  },
+});
+```
+
+- `listClassMasteryPassives(class)` lista as 5 opções da classe. A `listClassPassives` não as inclui — são escolhas separadas, não passivas comuns de classe.
+- As escolhas são declaradas via `classMastery.passives` **apenas**; um id de passiva de Class Mastery em `passiveSkills` lança um erro de contrato (burlaria a exclusividade e o limite de 2-de-5).
+- O pré-requisito de level 50 nas linhas de classe é sempre atendido num editor de builds (CP160) e não é validado.

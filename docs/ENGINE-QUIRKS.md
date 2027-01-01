@@ -273,6 +273,57 @@ internals — an unstable diagnostic contract; the normal path stays untouched.
 
 ---
 
+## 7. Subclassing: the index-4 line has no field — the dead Class Mastery field
+
+**Upstream behavior (verified live, 2026-12-31 — see
+`docs/research/uesp/skills/subclassing.md`).** The UESP editor numbers a
+class's skill lines by alphabetical position **including `Class Mastery`**
+(PHP `strcmp` sort in `viewSkills.class.php`), giving 4 positions — but the
+client only reads/writes `Subclass1..3` (`esoEditBuild.js:14899-15069`,
+`:10225-10230`; no `Subclass4` exists anywhere upstream). `Class Mastery`
+consumes one of the three positions (index 1 for Arcanist/Sorcerer, 2 for
+the other classes), and the alphabetically-last line falls at index 4: its
+subclass button opens the popup and repaints the DOM, but nothing persists
+— not in `g_EsoBuildSubclassData`, not in the save. The game allows
+replacing **any 2 of the 3** class lines, so the editor can only
+represent a subset of legal builds (it also forces the alphabetically-last
+line to stay).
+
+**What the wrapper does.** The public contract speaks the game's language —
+semantic slots 1–3 over the three real lines (`Class Mastery` excluded).
+Internally each swapped slot is translated to the UESP field of the
+replaced line; when the replaced line sits at UESP index 4, its name rides
+the field of the `Class Mastery` position — the "dead field" the UESP
+editor never writes. This is safe: the engine never branches on slot
+numbers, and `IsEsoSkillSubclassed` (`esoskills.js:4973-4987`) compares the
+skill's `skillLine` **name** against `SubclassSkillLine1..3` only, for the
+2-point cost (`skillFactor=2`, `esoskills.js:5031/:5123`) — no stat reads
+`Subclass*`.
+
+**Consequences:**
+- All three real lines are subclassable in the wrapper; stats are identical
+  to the UESP editor for the two lines it can represent, and correct for
+  the third (the engine only needs the line name).
+- A build that swaps the index-4 line stores out-of-contract data from
+  UESP's perspective (the dead field). Exporting it to the UESP save
+  format and loading it in the UESP editor would not round-trip that line;
+  the wrapper's own calculation is unaffected. Skills of a line carried in
+  the dead field cost 2 skill points in the UESP point counter — matching
+  the game's subclass cost, irrelevant to the stats output.
+- If UESP ever adds `Subclass4` (no signal upstream as of 2026-12-31:
+  code search and issues both empty), only this internal translation needs
+  revisiting — the public contract does not change.
+
+**File references:**
+- `vendor/uesp-esolog/viewSkills.class.php:843-902` — `$index++` per line (incl. `Class Mastery`), subclass button, `charStats["Subclass".$index]`
+- `vendor/uesp-esochardata/resources/esoEditBuild.js:14899-15069` — click/reset/reload handlers, only `index == 1/2/3`
+- `vendor/uesp-esochardata/resources/esoEditBuild.js:1025-1030,10225-10230` — copy to `inputValues`, save `Stats.Subclass1..3`
+- `vendor/uesp-esolog/resources/esoskills.js:4973-4987,5031,5123` — name-only comparison, 2-point cost
+- `src/lib/eso-engine/calculator.ts` — semantic translation + dead-field routing
+- `tests/subclass.test.ts` — per-class slot→field table (locked, verified against the vendored data)
+
+---
+
 ## Debugging workflow
 
 ```ts
