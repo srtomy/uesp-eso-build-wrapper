@@ -13,13 +13,17 @@ const DOCS_VERSION = process.env.DOCS_VERSION || `v${pkg.version}`;
 const RELEASE_URL = `https://github.com/srtomy/uesp-eso-build-wrapper/releases/tag/${DOCS_VERSION}`;
 
 // Internal maintainer docs (dev docs, private md-vault symlinks) are not
-// published pages — keep them out of the docs site build.
+// published pages — keep them out of the docs site build. The checks/ and
+// research/ directories are local-only vault symlinks (gitignored): without
+// the exclude, a local `npm run docs:build` parses their INDEX and fails on
+// dead links to pages that are never built.
 const srcExclude = [
   '**/ENGINE-QUIRKS.md',
   '**/OSS-RECOMMENDATIONS.md',
   '**/CI-PIPELINE.md',
   '**/reference.md',
   '**/research/**',
+  '**/checks/**',
 ];
 
 interface NavSidebar {
