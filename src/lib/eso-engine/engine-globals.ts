@@ -205,6 +205,7 @@ export interface UespEngineGlobals {
     string,
     {
       abilityId?: string | number;
+      name?: string;
       raceType?: string;
       isPassive?: string;
       /** Class name for class skills; empty string for every other skill group. */

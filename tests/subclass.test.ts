@@ -447,6 +447,66 @@ describe('listClassMasteryPassives', () => {
   });
 });
 
+describe('replaced class skill line validation', () => {
+  // In game, swapping a line un-purchases its skills (the UESP editor runs
+  // EsoResetSkillLine on the swap); the engine has no guard against owning
+  // them, so the wrapper rejects the build naming the skill and the line.
+  function findSkillId(filter: (s: any) => boolean): number {
+    const skills = (globalThis as any).g_SkillsData as Record<string, any>;
+    for (const [id, s] of Object.entries(skills)) {
+      if (s && filter(s)) return Number(id);
+    }
+    throw new Error('no skill matched the filter');
+  }
+
+  const dkSlot1Swapped: BuildInput['character'] = {
+    ...DRAGONKNIGHT,
+    subclasses: { slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' } },
+  };
+
+  it('rejects a passive of a replaced line, naming the skill and the line', () => {
+    const ardentFlamePassive = findSkillId(
+      (s) =>
+        s.classType === 'Dragonknight' && s.skillLine === 'Ardent Flame' && s.isPassive === '1',
+    );
+    expect(
+      () =>
+        calculateBuild({
+          character: dkSlot1Swapped,
+          passiveSkills: [ardentFlamePassive],
+        }).stats,
+    ).toThrow(/belongs to "Ardent Flame", replaced by slot1/i);
+  });
+
+  it('rejects a bar skill of a replaced line', () => {
+    // Searing Strike (20657) → Burning Embers morph (20660), Ardent Flame.
+    expect(
+      () =>
+        calculateBuild({
+          character: dkSlot1Swapped,
+          skillBars: { bar1: [{ skillId: 20657, morphSkillId: 20660, morphIndex: 1 }] },
+        }).stats,
+    ).toThrow(/skillBars\.bar1\[0\].*belongs to "Ardent Flame", replaced by slot1/i);
+  });
+
+  it('allows skills of the lines that stay and of the incoming line', () => {
+    const draconicPowerPassive = findSkillId(
+      (s) =>
+        s.classType === 'Dragonknight' && s.skillLine === 'Draconic Power' && s.isPassive === '1',
+    );
+    const darkMagicPassive = findSkillId(
+      (s) => s.classType === 'Sorcerer' && s.skillLine === 'Dark Magic' && s.isPassive === '1',
+    );
+    expect(
+      () =>
+        calculateBuild({
+          character: dkSlot1Swapped,
+          passiveSkills: [draconicPowerPassive, darkMagicPassive],
+        }).stats,
+    ).not.toThrow();
+  });
+});
+
 describe('debugBuild subclass info', () => {
   it('returns the full three-slot picture (swapped slot + explicit bases)', () => {
     const info = debugBuild({

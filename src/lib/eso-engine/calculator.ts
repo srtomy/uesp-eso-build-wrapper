@@ -187,7 +187,7 @@ export function calculateBuild(input: BuildInput): BuildCalculationResult {
   // Validate subclass/Class Mastery input before touching any engine state
   // (throws on invalid) and resolve the swapped slots for the injection
   // step below.
-  const subclassValidation = validateSubclasses(character, declaredPassiveIds);
+  const subclassValidation = validateSubclasses(character, declaredPassiveIds, skillBars);
 
   // ─── GLOBAL STATE RESET ───────────────────────────────────────────────────
   // All resets in one place — makes leaks between calls easier to spot.
@@ -1193,6 +1193,7 @@ function collectPassiveIds(input: BuildInput): Set<number> {
 function validateSubclasses(
   character: BuildInput['character'],
   passiveIds: Set<number>,
+  skillBars?: BuildInput['skillBars'],
 ): { data: ClassSubclassData; swapped: SwappedSlot[] } | undefined {
   const data = classSubclassData(character.class);
 
@@ -1272,6 +1273,41 @@ function validateSubclasses(
       '[eso-engine] character.subclasses: at most 2 class skill lines can be subclassed ' +
         '(at least one original class skill line must remain)',
     );
+  }
+
+  // ── Replaced lines are unlearned ─────────────────────────────────────────
+  // In game, swapping a line un-purchases its skills (EsoResetSkillLine in
+  // esoskills.js deletes them from the engine's passive/active data). The
+  // engine itself has no guard against owning skills of a replaced line, so
+  // the wrapper rejects them here, naming the skill and the line.
+  if (swapped.length > 0) {
+    const skills = engineGlobals().g_SkillsData ?? {};
+    const replacedLines = new Map<number, SubclassSlot>();
+    for (const { n, entry } of swapped) replacedLines.set(n, entry);
+    const replacedLineNames = new Set([...replacedLines.keys()].map((n) => data.realLines[n - 1]));
+
+    const checkSkill = (abilityId: number, path: string): void => {
+      const skill = skills[abilityId];
+      if (!skill) return;
+      if (skill.classType !== character.class) return;
+      if (!replacedLineNames.has(skill.skillLine)) return;
+      const slot = swapped.find(({ n }) => data.realLines[n - 1] === skill.skillLine);
+      throw new Error(
+        `[eso-engine] ${path}: "${skill.name ?? abilityId}" (${abilityId}) belongs to ` +
+          `"${skill.skillLine}", replaced by slot${slot?.n} ` +
+          `(${slot?.entry.fromClass} / ${slot?.entry.skillLine}) — a replaced line's ` +
+          'skills are unlearned',
+      );
+    };
+
+    for (const id of passiveIds) checkSkill(id, 'passiveSkills');
+    for (const [barName, bar] of Object.entries(skillBars ?? {})) {
+      for (let i = 0; i < (bar?.length ?? 0); i++) {
+        const barSlot = bar[i];
+        if (!barSlot?.skillId) continue;
+        checkSkill(barSlot.morphSkillId ?? barSlot.skillId, `skillBars.${barName}[${i}]`);
+      }
+    }
   }
 
   // ── Class Mastery (a system parallel to subclassing) ─────────────────────
