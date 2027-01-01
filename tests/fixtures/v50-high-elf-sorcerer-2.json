@@ -16,7 +16,10 @@
       "stamina": 0
     },
     "mundusStone": "The Thief",
-    "championPoints": 160
+    "championPoints": 160,
+    "classMastery": {
+      "passives": [263870, 263871]
+    }
   },
   "items": {
     "Head": {
@@ -1760,9 +1763,7 @@
     150184,
     150185,
     152778,
-    152780,
-    263870,
-    263871
+    152780
   ],
   "expectedStats": {
     "Health": 21896,

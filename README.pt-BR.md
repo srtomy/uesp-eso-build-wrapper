@@ -94,6 +94,7 @@ O Quick Start deixa `items` vazio. Aqui vai um Sorcerer de magicka com armadura 
 import {
   calculateBuild,
   initEsoEngineFromData,
+  listClassMasteryPassives,
   listClassPassives,
   listRacialPassives,
   type UespItemApiData,
@@ -144,6 +145,10 @@ const { stats, setToggles } = calculateBuild({
     attributes: { health: 0, magicka: 64, stamina: 0 },
     mundusStone: 'The Thief',
     championPoints: 160,
+    // Class Mastery: escolha 2 das 5 da classe (exige não usar subclassing)
+    classMastery: {
+      passives: listClassMasteryPassives('Sorcerer').slice(0, 2).map((p) => p.abilityId),
+    },
   },
   items: {
     Head: {

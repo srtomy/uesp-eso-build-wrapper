@@ -313,53 +313,97 @@ export interface CpTree {
 // ---------------------------------------------------------------------------
 
 /**
- * One subclassed class skill line (Update 44+) occupying a slot of the
- * character's own class skill tree. Mirrors the UESP editor's
- * `SubclassN` / `SubclassSkillLineN` fields.
+ * One of the character's three class skill lines (Update 44+) as declared in
+ * `BuildInput.character.subclasses`.
+ *
+ * The entry is a **base** (the original line of that slot position stays)
+ * when `fromClass` is the character's own class, or a **swapped** line (a
+ * subclass) when `fromClass` is any other class.
  */
 export interface SubclassSlot {
   /**
-   * Class the skill line comes from. Must be a different class than the
-   * character's own. Ex: "Sorcerer"
+   * Class the slot's skill line comes from: the character's own class for a
+   * base entry, or a different class for a subclassed line. Ex: "Sorcerer"
    */
   fromClass: string;
   /**
-   * Skill line now occupying the slot. Must belong to `fromClass` and cannot
-   * be `Class Mastery`. Ex: "Dark Magic"
+   * Skill line now occupying the slot. For a base entry: must be the original
+   * line at this slot position (see {@link SubclassSlots}). For a swapped
+   * entry: must belong to `fromClass` and cannot be `Class Mastery`.
+   * Ex: "Dark Magic"
    */
   skillLine: string;
 }
 
 /**
- * Subclassed class skill lines by UESP subclass slot (1–3).
+ * The character's three class skill lines by semantic subclass slot (1–3).
  *
- * `slotN` maps 1:1 to the engine's `SubclassN` / `SubclassSkillLineN` fields and
- * to the UESP saved-build values (`saveData.Stats.SubclassN`). The slot number
- * is the UESP `skilllineindex`: the position of the line in the character's
- * class skill-line list sorted alphabetically, **including** `Class Mastery`.
- * Each class has two usable slots — the slot occupied by `Class Mastery` is
- * rejected (slot 1 for Arcanist/Sorcerer, slot 2 for the other classes) and the
- * alphabetically-last class line (index 4) has no `SubclassN` field. Use
- * `listClassSkillLines(className)` to see the slot of each class line.
+ * Slot N is the N-th **real** class skill line in alphabetical order,
+ * **excluding `Class Mastery`** — e.g. Dragonknight: slot1 = Ardent Flame,
+ * slot2 = Draconic Power, slot3 = Earthen Heart. `Class Mastery` is a
+ * separate system (`BuildInput.character.classMastery`): it never occupies a
+ * slot and can never be a subclass target.
  *
- * At most 2 slots; `fromClass` cannot repeat across slots.
+ * The canonical form (used by the build editor) fills all three slots: each
+ * is either a base entry (`fromClass` = the character's own class, carrying
+ * the original line of that position) or a swapped entry with a line from
+ * another class. Omitting a slot or passing `null` also means the original
+ * line stays (terse form — the engine sees the same thing).
+ *
+ * Rules: at most **2** of the 3 slots may be swapped (at least one original
+ * line must remain); the same source class cannot be swapped in twice; and
+ * **at least one swapped slot disables the Class Mastery system** (game
+ * rule: Class Mastery requires "Not using the Subclassing system").
+ *
+ * The slot numbers are a wrapper-side semantic — they do NOT map 1:1 to the
+ * UESP `SubclassN` fields. Internally the wrapper translates each swapped
+ * slot to the UESP field of the replaced line; when the replaced line is the
+ * alphabetically-last class line (UESP index 4 — a line with no
+ * `SubclassN` field upstream), its name rides the never-filled Class Mastery
+ * field. Use `listClassSkillLines(className)` to see the line of each slot.
  */
 export interface SubclassSlots {
-  slot1?: SubclassSlot;
-  slot2?: SubclassSlot;
-  slot3?: SubclassSlot;
+  slot1?: SubclassSlot | null;
+  slot2?: SubclassSlot | null;
+  slot3?: SubclassSlot | null;
 }
 
-/** One class skill line and the UESP subclass slot it occupies — returned by `listClassSkillLines()`. */
+/**
+ * One class skill line and the semantic subclass slot it occupies — returned
+ * by `listClassSkillLines()`.
+ */
 export interface ClassSkillLineInfo {
   /** Class skill line name. Ex: "Ardent Flame" */
   skillLine: string;
   /**
-   * UESP `skilllineindex` slot (1–3) usable in `character.subclasses`, or
-   * `null` when the line has no `SubclassN` field in the UESP data (the
-   * alphabetically-last class line, index 4 — a UESP editor limitation).
+   * Semantic subclass slot (1–3): the `slotN` key of
+   * `BuildInput.character.subclasses` that replaces this line. Slots number
+   * the three real class lines in alphabetical order, excluding
+   * `Class Mastery` — every line of every class has a slot.
    */
-  subclassSlot: 1 | 2 | 3 | null;
+  subclassSlot: 1 | 2 | 3;
+}
+
+/**
+ * The character's Class Mastery picks (Update 44+) — a system parallel to
+ * subclassing, declared via `BuildInput.character.classMastery`.
+ *
+ * Game rules enforced by the wrapper: Class Mastery **requires no
+ * subclassing** — declaring it alongside any swapped slot in
+ * `character.subclasses` is rejected (with any content, even no picks); the
+ * picks are declared here only (a Class Mastery passive id in
+ * `passiveSkills` is a contract error); and at most **2 of the class's 5**
+ * Class Mastery passives can be picked. The level-50 prerequisite on the
+ * three class lines is always satisfied in a build editor (CP160) and is not
+ * validated.
+ */
+export interface ClassMasteryChoice {
+  /**
+   * Ability IDs of the chosen Class Mastery passives — at most 2, without
+   * repetition, all from the character's own class. See
+   * `listClassMasteryPassives(class)` for the five options.
+   */
+  passives: number[];
 }
 
 // ---------------------------------------------------------------------------
@@ -407,12 +451,20 @@ export interface BuildInput {
     /** Rules version: "Live" (default) or "PTS" */
     rulesVersion?: string;
     /**
-     * Subclassed class skill lines (Update 44+). At most 2 of the 3 class lines;
-     * `fromClass` cannot be `character.class`; each subclass must come from a
-     * different class. See {@link SubclassSlots} for the slot semantics and use
-     * `listClassSkillLines()` for the valid slots of each class.
+     * The character's three class skill lines by semantic subclass slot
+     * (Update 44+). At most 2 swapped entries (a swap is any entry whose
+     * `fromClass` is not the character's own class); the other slots keep
+     * their original lines. See {@link SubclassSlots} for the slot semantics
+     * and `listClassSkillLines()` for the line of each slot.
      */
     subclasses?: SubclassSlots;
+    /**
+     * Class Mastery picks (Update 44+): at most 2 of the class's 5 Class
+     * Mastery passives. Mutually exclusive with any swapped subclass slot
+     * (game rule: Class Mastery requires "Not using the Subclassing system").
+     * See {@link ClassMasteryChoice} and `listClassMasteryPassives(class)`.
+     */
+    classMastery?: ClassMasteryChoice;
   };
   /**
    * Equipped items. Pass a `UespItemApiData` payload per slot.

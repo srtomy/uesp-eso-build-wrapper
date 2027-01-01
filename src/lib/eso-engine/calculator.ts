@@ -33,7 +33,6 @@ import type {
   PassiveSkillInfo,
   SkillSlot,
   SubclassSlot,
-  SubclassSlots,
   ToggleSkillInfo,
   ToggleSkillInput,
   UespItemApiData,
@@ -48,6 +47,8 @@ export function cacheStatObjects(): void {
   if (stats && typeof stats === 'object') {
     _statObjects = Object.values(stats);
   }
+  // Fresh engine state (init/re-init) → drop the per-class subclassing cache.
+  _classSubclassCache.clear();
 }
 
 const ALL_SLOTS: EquipSlot[] = [
@@ -173,16 +174,20 @@ export function calculateBuild(input: BuildInput): BuildCalculationResult {
     toggleSkills,
     skillBars,
     activeWeaponBar,
-    passiveSkills,
-    autoPassives,
-    autoInherentPassives,
     enchantOverrides,
     toggledSetBonuses,
     toggledSetBonusCounts,
   } = input;
 
-  // Validate subclass input before touching any engine state (throws on invalid).
-  validateSubclasses(character);
+  // Effective passives (pure read over engine globals): the explicit
+  // passiveSkills list plus the free/inherent passives when enabled.
+  // Collected once — the validation below needs it and the injection step
+  // reuses it (no double work).
+  const declaredPassiveIds = collectPassiveIds(input);
+  // Validate subclass/Class Mastery input before touching any engine state
+  // (throws on invalid) and resolve the swapped slots for the injection
+  // step below.
+  const subclassValidation = validateSubclasses(input, declaredPassiveIds);
 
   // ─── GLOBAL STATE RESET ───────────────────────────────────────────────────
   // All resets in one place — makes leaks between calls easier to spot.
@@ -258,19 +263,27 @@ export function calculateBuild(input: BuildInput): BuildCalculationResult {
   g.g_EsoSkillActiveData = {};
 
   // Subclass data (Update 44+): reset all six engine fields, then fill the
-  // requested slots. The engine copies them to inputValues in
-  // GetEsoInputStatsValues; IsEsoSkillSubclassed() compares skillLine names.
+  // swapped slots via the semantic→UESP field translation. Base slots (null,
+  // omitted or an explicit own-class base entry) leave the field empty —
+  // exactly how the UESP editor represents an original (non-subclassed) line.
+  // The engine copies the fields to inputValues in GetEsoInputStatsValues and
+  // IsEsoSkillSubclassed() compares the skillLine NAMES only (esoskills.js),
+  // so a swapped line whose UESP position is 4 (the alphabetically-last line,
+  // which has no SubclassN field upstream) rides the Class Mastery field —
+  // the "dead field" the UESP editor never fills.
   const subclassData = (g.g_EsoBuildSubclassData ??= {});
   for (const n of [1, 2, 3] as const) {
     subclassData[`Subclass${n}`] = '';
     subclassData[`SubclassSkillLine${n}`] = '';
   }
-  if (character.subclasses) {
-    for (const n of [1, 2, 3] as const) {
-      const entry = character.subclasses[`slot${n}`];
-      if (!entry) continue;
-      subclassData[`Subclass${n}`] = entry.fromClass;
-      subclassData[`SubclassSkillLine${n}`] = entry.skillLine;
+  if (subclassValidation) {
+    const { data, swapped } = subclassValidation;
+    for (const { n, entry } of swapped) {
+      const ownLine = data.realLines[n - 1];
+      const fullIndex = data.fullLines.indexOf(ownLine) + 1;
+      const field = fullIndex <= 3 ? fullIndex : data.classMasteryIndex;
+      subclassData[`Subclass${field}`] = entry.fromClass;
+      subclassData[`SubclassSkillLine${field}`] = entry.skillLine;
     }
   }
 
@@ -574,38 +587,13 @@ export function calculateBuild(input: BuildInput): BuildCalculationResult {
   // Each entry: { abilityId } — the engine looks up g_SkillsData[abilityId] to
   // get coefficients and generate the passive description.
   // (g_EsoSkillPassiveData already zeroed in the reset block above)
+  //
+  // declaredPassiveIds (passiveSkills + free passives) was collected before
+  // the state reset for validation; the Class Mastery picks join here —
+  // they flow through the same engine path as any other passive.
   // -------------------------------------------------------------------------
-  const allPassiveIds = new Set<number>(passiveSkills ?? []);
-  if (autoPassives) {
-    // Use the loader snapshot (written before any calculations) to avoid raceType mutation.
-    const snapshot = g.g_EsoPassiveSkillSnapshot;
-    if (snapshot) {
-      for (const v of Object.values(snapshot)) {
-        if (!v) continue;
-        if (v.raceType === character.race && (v.nextSkill === -1 || String(v.nextSkill) === '-1')) {
-          allPassiveIds.add(Number(v.abilityId));
-        }
-      }
-    }
-  }
-  if (autoInherentPassives) {
-    // The UESP page loads its own ESO_FREE_PASSIVES baseline (armor bonuses/
-    // penalties, racial, craft, a few free actives). Mirror it. The list carries
-    // one racial passive per race, so keep only the character's own race; IDs
-    // missing from g_SkillsData are ignored downstream and armor effects are
-    // gated per equipped piece.
-    const freePassives = g.ESO_FREE_PASSIVES;
-    const skillsData = g.g_SkillsData;
-    if (freePassives) {
-      for (const id of Object.keys(freePassives)) {
-        const abilityId = Number(id);
-        if (!Number.isFinite(abilityId) || abilityId <= 0) continue;
-        const raceType = skillsData?.[abilityId]?.raceType;
-        if (raceType && raceType !== character.race) continue;
-        allPassiveIds.add(abilityId);
-      }
-    }
-  }
+  const allPassiveIds = new Set(declaredPassiveIds);
+  for (const id of character.classMastery?.passives ?? []) allPassiveIds.add(id);
   if (allPassiveIds.size > 0) {
     const passiveData: Record<string, { abilityId: number }> = {};
     for (const abilityId of allPassiveIds) {
@@ -923,7 +911,10 @@ export function listInherentPassives(race?: string): PassiveSkillInfo[] {
  */
 export function listClassPassives(className: string): PassiveSkillInfo[] {
   return buildPassiveSkillInfos(
-    (v) => v.classType === className,
+    // Class Mastery passives are a separate pick-2 system (see
+    // listClassMasteryPassives and BuildInput.character.classMastery) —
+    // excluded so spreading this catalog cannot buy an invalid set.
+    (v) => v.classType === className && v.skillLine !== 'Class Mastery',
     (v) => (v.skillLine ?? '') + v.baseName,
   );
 }
@@ -1054,106 +1045,342 @@ export function listComputedStatMeta(): ComputedStatMeta[] {
 // ─── Subclassing (Update 44+) ────────────────────────────────────────────────
 
 /**
- * Class skill lines of `className` in UESP `skilllineindex` order: sorted
- * alphabetically including `Class Mastery`. The UESP editor sorts class lines
- * with PHP `strcmp` (`CompareEsoSkillLineName_Priv`) and derives
- * `skilllineindex` (the `SubclassN` slot) from that order.
+ * Subclassing data of one class, derived from the bundled `g_SkillsData` and
+ * cached per class (see `classSubclassData()`).
  */
-function classSkillLineOrder(className: string): string[] {
-  const skills = engineGlobals().g_SkillsData;
-  if (!skills || typeof skills !== 'object') return [];
-  const lines = new Set<string>();
-  for (const skill of Object.values(skills)) {
-    // Only class skill entries carry `classType`; non-class categories (Weapon,
-    // Armor, World, Guild, Alliance War, Racial, Craft) have it empty — matching
-    // `skillTypeName` instead would accept 'Weapon::Bow' etc. as a class.
-    if (skill.classType === className) lines.add(skill.skillLine);
-  }
-  // Default sort compares UTF-16 code units (same order as strcmp for ASCII) —
-  // do NOT use localeCompare here.
-  return Array.from(lines).sort();
+interface ClassSubclassData {
+  /**
+   * The class's skill lines in UESP `skilllineindex` order — sorted
+   * alphabetically INCLUDING `Class Mastery` (the UESP editor sorts class
+   * lines with PHP strcmp, `CompareEsoSkillLineName_Priv` in
+   * viewSkills.class.php). `Class Mastery` sits at index 1 (Arcanist,
+   * Sorcerer) or 2 (other classes); the alphabetically-last line sits at
+   * index 4 and has no `SubclassN` field upstream.
+   */
+  fullLines: string[];
+  /** The 3 real class lines (`Class Mastery` excluded), same order. */
+  realLines: string[];
+  /**
+   * 1-based index of `Class Mastery` in `fullLines` (0 when absent). The UESP
+   * editor never writes this `SubclassN` field (the subclass popup offers no
+   * Class Mastery), so the wrapper uses it as the "dead field" that carries
+   * the name of a swapped line whose fullLines position is 4.
+   */
+  classMasteryIndex: number;
+  /**
+   * Ability IDs of the class's 5 Class Mastery passives (`skillLine`
+   * 'Class Mastery'; the vendored data marks exactly these 35 entries with
+   * `isMastery === '1'`). Validates `character.classMastery` picks and
+   * rejects Class Mastery ids that come through `passiveSkills`.
+   */
+  classMasteryPassiveIds: Set<number>;
+}
+
+/** class → derived subclassing data. Cleared on engine (re)load. */
+const _classSubclassCache = new Map<string, ClassSubclassData>();
+
+/**
+ * One semantic slot with a swapped (subclassed) line, resolved during
+ * validation and reused by the injection step.
+ */
+interface SwappedSlot {
+  slot: 'slot1' | 'slot2' | 'slot3';
+  n: 1 | 2 | 3;
+  entry: SubclassSlot;
 }
 
 /**
- * Validates `character.subclasses` against the UESP editor rules and the
- * bundled class skill data. Throws a descriptive Error on the first violation.
+ * Returns the cached subclassing data of `className`, deriving it from the
+ * bundled class skill data on first use. `undefined` for unknown classes
+ * (no skill carries that `classType`).
+ *
+ * Internal: also consumed by debug.ts for the reverse (engine → semantic)
+ * read. Not re-exported from the package index.
  */
-function validateSubclasses(character: { class: string; subclasses?: SubclassSlots }): void {
-  const subclasses = character.subclasses;
-  if (!subclasses) return;
+export function classSubclassData(className: string): ClassSubclassData | undefined {
+  const cached = _classSubclassCache.get(className);
+  if (cached) return cached;
 
-  const entries: { slot: keyof SubclassSlots; n: number; entry: SubclassSlot }[] = [];
+  const skills = engineGlobals().g_SkillsData;
+  if (!skills || typeof skills !== 'object') return undefined;
+
+  const lines = new Set<string>();
+  const classMasteryPassiveIds = new Set<number>();
+  for (const [id, skill] of Object.entries(skills)) {
+    // Only class skill entries carry `classType`; non-class categories (Weapon,
+    // Armor, World, Guild, Alliance War, Racial, Craft) have it empty — matching
+    // `skillTypeName` instead would accept 'Weapon::Bow' etc. as a class.
+    if (skill.classType !== className) continue;
+    lines.add(skill.skillLine);
+    if (skill.skillLine === 'Class Mastery' && skill.isPassive === '1') {
+      classMasteryPassiveIds.add(Number(skill.abilityId ?? id));
+    }
+  }
+  if (lines.size === 0) return undefined;
+
+  // Default sort compares UTF-16 code units (same order as strcmp for ASCII) —
+  // do NOT use localeCompare here.
+  const fullLines = Array.from(lines).sort();
+  const data: ClassSubclassData = {
+    fullLines,
+    realLines: fullLines.filter((line) => line !== 'Class Mastery'),
+    classMasteryIndex: fullLines.indexOf('Class Mastery') + 1,
+    classMasteryPassiveIds,
+  };
+  _classSubclassCache.set(className, data);
+  return data;
+}
+
+/**
+ * Collects the passives the build declares through `passiveSkills` and the
+ * free/inherent lists (`autoPassives`, `autoInherentPassives`) — everything
+ * EXCEPT the Class Mastery picks, which are declared via
+ * `character.classMastery` and validated separately. Pure: reads engine
+ * globals, writes nothing. Used by the subclass/Class Mastery validation
+ * (before any engine state is touched) and reused by the injection step.
+ */
+function collectPassiveIds(input: BuildInput): Set<number> {
+  const { character, passiveSkills, autoPassives, autoInherentPassives } = input;
+  const ids = new Set<number>(passiveSkills ?? []);
+  if (autoPassives) {
+    // Use the loader snapshot (written before any calculations) to avoid raceType mutation.
+    const snapshot = engineGlobals().g_EsoPassiveSkillSnapshot;
+    if (snapshot) {
+      for (const v of Object.values(snapshot)) {
+        if (!v) continue;
+        if (v.raceType === character.race && (v.nextSkill === -1 || String(v.nextSkill) === '-1')) {
+          ids.add(Number(v.abilityId));
+        }
+      }
+    }
+  }
+  if (autoInherentPassives) {
+    // The UESP page loads its own ESO_FREE_PASSIVES baseline (armor bonuses/
+    // penalties, racial, craft, a few free actives). Mirror it. The list carries
+    // one racial passive per race, so keep only the character's own race; IDs
+    // missing from g_SkillsData are ignored downstream and armor effects are
+    // gated per equipped piece.
+    const freePassives = engineGlobals().ESO_FREE_PASSIVES;
+    const skillsData = engineGlobals().g_SkillsData;
+    if (freePassives) {
+      for (const id of Object.keys(freePassives)) {
+        const abilityId = Number(id);
+        if (!Number.isFinite(abilityId) || abilityId <= 0) continue;
+        const raceType = skillsData?.[abilityId]?.raceType;
+        if (raceType && raceType !== character.race) continue;
+        ids.add(abilityId);
+      }
+    }
+  }
+  return ids;
+}
+
+/**
+ * Validates `character.subclasses` and `character.classMastery` against the
+ * game's subclassing rules and the bundled class skill data. Throws a
+ * descriptive Error on the first violation. Returns the resolved per-class
+ * data plus the swapped slots so the injection step can translate them
+ * without re-deriving anything.
+ *
+ * Slot semantics: slot N is the N-th real class line (alphabetical order,
+ * `Class Mastery` excluded). An entry with `fromClass` = the character's
+ * own class is a base (the original line of that position stays) — its
+ * `skillLine` must match the position; an entry from another class swaps
+ * that line and counts toward the "at most 2 swaps" game rule. Any swapped
+ * slot disables the Class Mastery system (game rule: Class Mastery
+ * requires "Not using the Subclassing system").
+ */
+function validateSubclasses(
+  input: BuildInput,
+  passiveIds: Set<number>,
+): { data: ClassSubclassData; swapped: SwappedSlot[] } | undefined {
+  const { character, skillBars, toggleSkills } = input;
+  const data = classSubclassData(character.class);
+
+  // Class Mastery picks are declared in character.classMastery only — an id
+  // coming through passiveSkills would silently bypass the no-subclassing
+  // rule and the 2-of-5 limit. ANY Class Mastery passive is invalid on this
+  // path (own or another class): the line is never subclassable, and the
+  // picks have their own channel. Checked against the skill metadata, not a
+  // class-scoped set, so a foreign class's mastery id cannot slip through.
+  {
+    const skills = engineGlobals().g_SkillsData ?? {};
+    for (const id of passiveIds) {
+      const skill = skills[id];
+      if (skill?.skillLine === 'Class Mastery') {
+        throw new Error(
+          `[eso-engine] passiveSkills: "${skill.name ?? id}" (${id}) is a Class Mastery ` +
+            `passive${skill.classType ? ` of ${skill.classType}` : ''} — declare ` +
+            'Class Mastery picks in character.classMastery',
+        );
+      }
+    }
+  }
+
+  const subclasses = character.subclasses;
+  const classMastery = character.classMastery;
+  if (!subclasses && !classMastery) return undefined;
+
+  if (!data) {
+    throw new Error(`[eso-engine] unknown character class "${character.class}"`);
+  }
+
+  const entries: { slot: 'slot1' | 'slot2' | 'slot3'; n: 1 | 2 | 3; entry: SubclassSlot }[] = [];
   for (const n of [1, 2, 3] as const) {
     const slot = `slot${n}` as const;
-    const entry = subclasses[slot];
+    const entry = subclasses?.[slot];
     if (entry) entries.push({ slot, n, entry });
   }
-  if (entries.length === 0) return;
+  if (entries.length === 0 && !classMastery) return undefined;
 
-  if (entries.length > 2) {
+  const swapped: SwappedSlot[] = [];
+  const usedFromClasses = new Map<string, string>();
+  for (const { slot, n, entry } of entries) {
+    const path = `character.subclasses.${slot}`;
+
+    if (entry.fromClass === character.class) {
+      // Base entry: the original line of this slot position stays.
+      const expectedLine = data.realLines[n - 1];
+      if (entry.skillLine !== expectedLine) {
+        throw new Error(
+          `[eso-engine] ${path}: base entry must keep "${expectedLine}" ` +
+            `(the original line of slot ${n}), got "${entry.skillLine}"`,
+        );
+      }
+      continue;
+    }
+
+    // Swapped entry: a line from another class.
+    const fromData = classSubclassData(entry.fromClass);
+    if (!fromData) {
+      throw new Error(`[eso-engine] ${path}.fromClass: unknown class "${entry.fromClass}"`);
+    }
+    if (entry.skillLine === 'Class Mastery') {
+      throw new Error(`[eso-engine] ${path}.skillLine: "Class Mastery" cannot be subclassed`);
+    }
+    if (!fromData.realLines.includes(entry.skillLine)) {
+      throw new Error(
+        `[eso-engine] ${path}.skillLine: "${entry.skillLine}" does not belong to ${entry.fromClass}`,
+      );
+    }
+    const previousSlot = usedFromClasses.get(entry.fromClass);
+    if (previousSlot) {
+      throw new Error(
+        `[eso-engine] ${path}.fromClass: "${entry.fromClass}" is already used in ${previousSlot} ` +
+          '(each subclass must come from a different class)',
+      );
+    }
+    usedFromClasses.set(entry.fromClass, slot);
+    swapped.push({ slot, n, entry });
+  }
+
+  if (swapped.length > 2) {
     throw new Error(
       '[eso-engine] character.subclasses: at most 2 class skill lines can be subclassed ' +
         '(at least one original class skill line must remain)',
     );
   }
 
-  const ownLines = classSkillLineOrder(character.class);
-  if (ownLines.length === 0) {
-    throw new Error(
-      `[eso-engine] character.subclasses: unknown character class "${character.class}"`,
-    );
-  }
-  // Class Mastery occupies one of the UESP slots 1..3 (slot 1 for Arcanist/Sorcerer,
-  // slot 2 for the other classes) and has no subclass button in the editor.
-  const classMasterySlot = ownLines.indexOf('Class Mastery') + 1;
-  const validSlots = [1, 2, 3].filter((n) => n !== classMasterySlot);
+  // ── Replaced lines are unlearned ─────────────────────────────────────────
+  // In game, swapping a line un-purchases its skills (EsoResetSkillLine in
+  // esoskills.js deletes them from the engine's passive/active data). The
+  // engine itself has no guard against owning skills of a replaced line, so
+  // the wrapper rejects them here — across all three injection paths
+  // (passiveSkills, skillBars and toggleSkills, which carries class actives
+  // like Grim Focus) — naming the skill and the line.
+  if (swapped.length > 0) {
+    const skills = engineGlobals().g_SkillsData ?? {};
+    const replacedLines = new Map<number, SubclassSlot>();
+    for (const { n, entry } of swapped) replacedLines.set(n, entry);
+    const replacedLineNames = new Set([...replacedLines.keys()].map((n) => data.realLines[n - 1]));
 
-  const usedFromClasses = new Map<string, string>();
-  for (const { slot, n, entry } of entries) {
-    const path = `character.subclasses.${slot}`;
-    if (n === classMasterySlot) {
+    const checkSkill = (abilityId: number, path: string): void => {
+      const skill = skills[abilityId];
+      if (!skill) return;
+      if (skill.classType !== character.class) return;
+      if (!replacedLineNames.has(skill.skillLine)) return;
+      const slot = swapped.find(({ n }) => data.realLines[n - 1] === skill.skillLine);
       throw new Error(
-        `[eso-engine] ${path}: slot ${n} is Class Mastery for ${character.class} and cannot be ` +
-          `subclassed (valid slots: ${validSlots.join(', ')})`,
+        `[eso-engine] ${path}: "${skill.name ?? abilityId}" (${abilityId}) belongs to ` +
+          `"${skill.skillLine}", replaced by slot${slot?.n} ` +
+          `(${slot?.entry.fromClass} / ${slot?.entry.skillLine}) — a replaced line's ` +
+          'skills are unlearned',
       );
+    };
+
+    for (const id of passiveIds) checkSkill(id, 'passiveSkills');
+    for (const [barName, bar] of Object.entries(skillBars ?? {})) {
+      for (let i = 0; i < (bar?.length ?? 0); i++) {
+        const barSlot = bar[i];
+        if (!barSlot?.skillId) continue;
+        checkSkill(barSlot.morphSkillId ?? barSlot.skillId, `skillBars.${barName}[${i}]`);
+      }
     }
-    const { fromClass, skillLine } = entry;
-    if (fromClass === character.class) {
-      throw new Error(
-        `[eso-engine] ${path}.fromClass: "${fromClass}" is the character's own class`,
-      );
+    // Toggles carry class actives too: resolve each enabled toggle's base
+    // skill and apply the same rule. Toggles without a resolvable base skill
+    // (non-class lines, unknown names) are skipped.
+    for (const toggle of toggleSkills ?? []) {
+      const name = typeof toggle === 'string' ? toggle : toggle.name;
+      const base = engineGlobals().g_EsoBuildToggledSkillData?.[name]?.matchData?.baseSkillId;
+      const baseSkillId = typeof base === 'number' || typeof base === 'string' ? Number(base) : NaN;
+      if (Number.isFinite(baseSkillId) && baseSkillId > 0) {
+        checkSkill(baseSkillId, 'toggleSkills');
+      }
     }
-    const fromLines = classSkillLineOrder(fromClass);
-    if (fromLines.length === 0) {
-      throw new Error(`[eso-engine] ${path}.fromClass: unknown class "${fromClass}"`);
-    }
-    if (skillLine === 'Class Mastery') {
-      throw new Error(`[eso-engine] ${path}.skillLine: "Class Mastery" cannot be subclassed`);
-    }
-    if (!fromLines.includes(skillLine)) {
-      throw new Error(
-        `[eso-engine] ${path}.skillLine: "${skillLine}" does not belong to ${fromClass}`,
-      );
-    }
-    const previousSlot = usedFromClasses.get(fromClass);
-    if (previousSlot) {
-      throw new Error(
-        `[eso-engine] ${path}.fromClass: "${fromClass}" is already used in ${previousSlot} ` +
-          '(each subclass must come from a different class)',
-      );
-    }
-    usedFromClasses.set(fromClass, slot);
   }
+
+  // ── Class Mastery (a system parallel to subclassing) ─────────────────────
+  if (classMastery) {
+    // Guard malformed runtime input (a bare `classMastery: {}`): an absent
+    // pick list behaves as no picks rather than throwing a bare TypeError.
+    const picks = classMastery.passives ?? [];
+    // Exclusive with subclassing — even with no picks, declaring the system
+    // alongside a swapped slot is a contradictory build.
+    if (swapped.length > 0) {
+      const swappedDesc = swapped
+        .map(({ n, entry }) => `slot${n} (${entry.fromClass} / ${entry.skillLine})`)
+        .join(', ');
+      throw new Error(
+        '[eso-engine] character.classMastery: Class Mastery requires no subclassing — ' +
+          `this build replaced ${swappedDesc}. Remove the Class Mastery picks or clear ` +
+          'the subclass slots',
+      );
+    }
+    if (picks.length > 2) {
+      throw new Error(
+        `[eso-engine] character.classMastery.passives: choose at most 2 of the 5 ` +
+          `${character.class} Class Mastery passives, got ${picks.length}`,
+      );
+    }
+    const seen = new Set<number>();
+    for (const id of picks) {
+      if (!data.classMasteryPassiveIds.has(id)) {
+        throw new Error(
+          `[eso-engine] character.classMastery.passives: ${id} is not a ${character.class} ` +
+            'Class Mastery passive',
+        );
+      }
+      if (seen.has(id)) {
+        throw new Error(
+          `[eso-engine] character.classMastery.passives: ${id} is picked more than once`,
+        );
+      }
+      seen.add(id);
+    }
+  }
+
+  return { data, swapped };
 }
 
 /**
- * Returns the class skill lines of `className` with the UESP subclass slot each
- * one occupies, in UESP `skilllineindex` order (`Class Mastery` excluded).
+ * Returns the class's three real skill lines with the semantic subclass slot
+ * each one occupies, in alphabetical order (`Class Mastery` excluded).
  *
- * `subclassSlot` is the `slotN` key to use in `BuildInput.character.subclasses`,
- * or `null` when the line has no `SubclassN` field in the UESP data (the
- * alphabetically-last line, index 4 — a UESP editor limitation). Every class has
- * two usable slots; the slot occupied by `Class Mastery` is not subclassable.
+ * Slot N replaces the N-th line of this list in
+ * `BuildInput.character.subclasses`. Every class has exactly three real lines
+ * and every line has a slot (1, 2 or 3) — unlike the UESP editor, where the
+ * alphabetically-last line has no `SubclassN` field and cannot be subclassed
+ * (an upstream limitation the wrapper works around internally).
  *
  * Must be called after `initEsoEngineFromData()`.
  *
@@ -1161,15 +1388,33 @@ function validateSubclasses(character: { class: string; subclasses?: SubclassSlo
  *   Ex: "Sorcerer", "Dragonknight"
  */
 export function listClassSkillLines(className: string): ClassSkillLineInfo[] {
-  const lines = classSkillLineOrder(className);
-  const result: ClassSkillLineInfo[] = [];
-  for (const skillLine of lines) {
-    if (skillLine === 'Class Mastery') continue;
-    const index = lines.indexOf(skillLine) + 1;
-    result.push({
-      skillLine,
-      subclassSlot: index <= 3 ? (index as 1 | 2 | 3) : null,
-    });
-  }
-  return result;
+  const data = classSubclassData(className);
+  if (!data) return [];
+  return data.realLines.map((skillLine, i) => ({
+    skillLine,
+    subclassSlot: (i + 1) as 1 | 2 | 3,
+  }));
+}
+
+/**
+ * Returns the five Class Mastery passives of `className` — the pick-2 system
+ * parallel to subclassing. Pass the abilityIds of the chosen two (at most)
+ * to `BuildInput.character.classMastery.passives`.
+ *
+ * Class Mastery requires no subclassing: with any swapped slot in
+ * `character.subclasses` the wrapper rejects `character.classMastery`
+ * entirely. The level-50 prerequisite on the class lines is always
+ * satisfied in a build editor (CP160) and is not validated.
+ *
+ * Must be called after `initEsoEngineFromData()`.
+ *
+ * @param className - Class name as passed to `BuildInput.character.class`.
+ *   Ex: "Sorcerer", "Dragonknight"
+ */
+export function listClassMasteryPassives(className: string): PassiveSkillInfo[] {
+  if (!classSubclassData(className)) return [];
+  return buildPassiveSkillInfos(
+    (v) => v.classType === className && v.skillLine === 'Class Mastery',
+    (v) => v.baseName,
+  );
 }
