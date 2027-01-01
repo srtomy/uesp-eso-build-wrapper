@@ -1199,12 +1199,18 @@ function validateSubclasses(
 
   // Class Mastery picks are declared in character.classMastery only — an id
   // coming through passiveSkills would silently bypass the no-subclassing
-  // rule and the 2-of-5 limit.
-  if (data) {
+  // rule and the 2-of-5 limit. ANY Class Mastery passive is invalid on this
+  // path (own or another class): the line is never subclassable, and the
+  // picks have their own channel. Checked against the skill metadata, not a
+  // class-scoped set, so a foreign class's mastery id cannot slip through.
+  {
+    const skills = engineGlobals().g_SkillsData ?? {};
     for (const id of passiveIds) {
-      if (data.classMasteryPassiveIds.has(id)) {
+      const skill = skills[id];
+      if (skill?.skillLine === 'Class Mastery') {
         throw new Error(
-          `[eso-engine] passiveSkills: ${id} is a Class Mastery passive — declare ` +
+          `[eso-engine] passiveSkills: "${skill.name ?? id}" (${id}) is a Class Mastery ` +
+            `passive${skill.classType ? ` of ${skill.classType}` : ''} — declare ` +
             'Class Mastery picks in character.classMastery',
         );
       }

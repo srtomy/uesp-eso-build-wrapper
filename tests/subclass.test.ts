@@ -420,6 +420,14 @@ describe('classMastery validation', () => {
     ).toThrow(/declare Class Mastery picks in character\.classMastery/i);
   });
 
+  it("rejects another class's Class Mastery passive id in passiveSkills too", () => {
+    // 263605 is Nightblade's "Above and Beyond" — a Dragonknight must not be
+    // able to smuggle a foreign mastery pick through the passive channel.
+    expect(
+      () => calculateBuild({ character: DRAGONKNIGHT, passiveSkills: [263605] }).stats,
+    ).toThrow(/is a Class Mastery passive of Nightblade/i);
+  });
+
   it('treats a malformed classMastery without passives as no picks (no TypeError)', () => {
     // A runtime caller ignoring the types must not get a bare TypeError.
     expect(
