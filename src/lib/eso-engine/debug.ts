@@ -1,4 +1,4 @@
-import { calculateBuild } from './calculator.js';
+import { calculateBuild, classSubclassData } from './calculator.js';
 import { stopStatTermCapture, startStatTermCapture } from './env-setup.js';
 import { engineGlobals } from './engine-globals.js';
 import type { EngineInputValues, EngineStatEntry } from './engine-globals.js';
@@ -101,8 +101,10 @@ export interface BuildDebugInfo {
    */
   statSources: Record<string, BuildDebugStatSource[]>;
   /**
-   * Subclass slots injected into `g_EsoBuildSubclassData` (only the filled
-   * slots — an omitted slot keeps the original class skill line).
+   * The character's three class skill lines by semantic slot, read back from
+   * `g_EsoBuildSubclassData`: swapped entries as injected (including one
+   * routed through the never-filled Class Mastery field), base entries
+   * carrying the original line of each position.
    */
   subclasses: SubclassSlots;
   /**
@@ -117,14 +119,28 @@ export interface BuildDebugInfo {
   statDetails: Record<string, StatDetail>;
 }
 
-/** Reads the injected subclass slots from `g_EsoBuildSubclassData`. */
-function readSubclasses(): SubclassSlots {
+/**
+ * Reads the injected subclass state from `g_EsoBuildSubclassData` and
+ * converts it back to the semantic slots: the full three-slot picture of the
+ * character's class lines. A slot whose engine field is empty (a base slot)
+ * maps back to the original line of that position as an explicit base entry.
+ */
+function readSubclasses(characterClass: string): SubclassSlots {
   const data = engineGlobals().g_EsoBuildSubclassData ?? {};
+  const own = classSubclassData(characterClass);
   const result: SubclassSlots = {};
-  for (const n of [1, 2, 3] as const) {
-    const fromClass = data[`Subclass${n}`];
-    const skillLine = data[`SubclassSkillLine${n}`];
-    if (fromClass && skillLine) result[`slot${n}`] = { fromClass, skillLine };
+  if (!own) return result;
+  for (let i = 0; i < own.realLines.length; i++) {
+    const slot = `slot${i + 1}` as 'slot1' | 'slot2' | 'slot3';
+    const ownLine = own.realLines[i];
+    const fullIndex = own.fullLines.indexOf(ownLine) + 1;
+    const field = fullIndex <= 3 ? fullIndex : own.classMasteryIndex;
+    const fromClass = data[`Subclass${field}`];
+    const skillLine = data[`SubclassSkillLine${field}`];
+    result[slot] =
+      fromClass && skillLine
+        ? { fromClass, skillLine }
+        : { fromClass: characterClass, skillLine: ownLine };
   }
   return result;
 }
@@ -332,6 +348,6 @@ export function debugBuild(input: BuildInput): BuildDebugInfo {
     },
     cpNodes,
     statSources,
-    subclasses: readSubclasses(),
+    subclasses: readSubclasses(input.character.class),
   };
 }

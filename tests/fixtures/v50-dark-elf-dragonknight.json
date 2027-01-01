@@ -20,7 +20,7 @@
         "fromClass": "Sorcerer",
         "skillLine": "Dark Magic"
       },
-      "slot3": {
+      "slot2": {
         "fromClass": "Nightblade",
         "skillLine": "Shadow"
       }

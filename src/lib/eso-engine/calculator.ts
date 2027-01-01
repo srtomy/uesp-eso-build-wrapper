@@ -48,6 +48,8 @@ export function cacheStatObjects(): void {
   if (stats && typeof stats === 'object') {
     _statObjects = Object.values(stats);
   }
+  // Fresh engine state (init/re-init) → drop the per-class subclassing cache.
+  _classSubclassCache.clear();
 }
 
 const ALL_SLOTS: EquipSlot[] = [
@@ -181,8 +183,9 @@ export function calculateBuild(input: BuildInput): BuildCalculationResult {
     toggledSetBonusCounts,
   } = input;
 
-  // Validate subclass input before touching any engine state (throws on invalid).
-  validateSubclasses(character);
+  // Validate subclass input before touching any engine state (throws on
+  // invalid) and resolve the swapped slots for the injection step below.
+  const subclassValidation = validateSubclasses(character);
 
   // ─── GLOBAL STATE RESET ───────────────────────────────────────────────────
   // All resets in one place — makes leaks between calls easier to spot.
@@ -258,19 +261,27 @@ export function calculateBuild(input: BuildInput): BuildCalculationResult {
   g.g_EsoSkillActiveData = {};
 
   // Subclass data (Update 44+): reset all six engine fields, then fill the
-  // requested slots. The engine copies them to inputValues in
-  // GetEsoInputStatsValues; IsEsoSkillSubclassed() compares skillLine names.
+  // swapped slots via the semantic→UESP field translation. Base slots (null,
+  // omitted or an explicit own-class base entry) leave the field empty —
+  // exactly how the UESP editor represents an original (non-subclassed) line.
+  // The engine copies the fields to inputValues in GetEsoInputStatsValues and
+  // IsEsoSkillSubclassed() compares the skillLine NAMES only (esoskills.js),
+  // so a swapped line whose UESP position is 4 (the alphabetically-last line,
+  // which has no SubclassN field upstream) rides the Class Mastery field —
+  // the "dead field" the UESP editor never fills.
   const subclassData = (g.g_EsoBuildSubclassData ??= {});
   for (const n of [1, 2, 3] as const) {
     subclassData[`Subclass${n}`] = '';
     subclassData[`SubclassSkillLine${n}`] = '';
   }
-  if (character.subclasses) {
-    for (const n of [1, 2, 3] as const) {
-      const entry = character.subclasses[`slot${n}`];
-      if (!entry) continue;
-      subclassData[`Subclass${n}`] = entry.fromClass;
-      subclassData[`SubclassSkillLine${n}`] = entry.skillLine;
+  if (subclassValidation) {
+    const { data, swapped } = subclassValidation;
+    for (const { n, entry } of swapped) {
+      const ownLine = data.realLines[n - 1];
+      const fullIndex = data.fullLines.indexOf(ownLine) + 1;
+      const field = fullIndex <= 3 ? fullIndex : data.classMasteryIndex;
+      subclassData[`Subclass${field}`] = entry.fromClass;
+      subclassData[`SubclassSkillLine${field}`] = entry.skillLine;
     }
   }
 
@@ -1075,85 +1086,161 @@ function classSkillLineOrder(className: string): string[] {
 }
 
 /**
- * Validates `character.subclasses` against the UESP editor rules and the
- * bundled class skill data. Throws a descriptive Error on the first violation.
+ * Subclassing data of one class, derived from the bundled `g_SkillsData` and
+ * cached per class (see `classSubclassData()`).
  */
-function validateSubclasses(character: { class: string; subclasses?: SubclassSlots }): void {
-  const subclasses = character.subclasses;
-  if (!subclasses) return;
+interface ClassSubclassData {
+  /**
+   * The class's skill lines in UESP `skilllineindex` order — sorted
+   * alphabetically INCLUDING `Class Mastery` (the UESP editor sorts class
+   * lines with PHP strcmp, `CompareEsoSkillLineName_Priv` in
+   * viewSkills.class.php). `Class Mastery` sits at index 1 (Arcanist,
+   * Sorcerer) or 2 (other classes); the alphabetically-last line sits at
+   * index 4 and has no `SubclassN` field upstream.
+   */
+  fullLines: string[];
+  /** The 3 real class lines (`Class Mastery` excluded), same order. */
+  realLines: string[];
+  /**
+   * 1-based index of `Class Mastery` in `fullLines` (0 when absent). The UESP
+   * editor never writes this `SubclassN` field (the subclass popup offers no
+   * Class Mastery), so the wrapper uses it as the "dead field" that carries
+   * the name of a swapped line whose fullLines position is 4.
+   */
+  classMasteryIndex: number;
+}
 
-  const entries: { slot: keyof SubclassSlots; n: number; entry: SubclassSlot }[] = [];
+/** class → derived subclassing data. Cleared on engine (re)load. */
+const _classSubclassCache = new Map<string, ClassSubclassData>();
+
+/**
+ * One semantic slot with a swapped (subclassed) line, resolved during
+ * validation and reused by the injection step.
+ */
+interface SwappedSlot {
+  slot: 'slot1' | 'slot2' | 'slot3';
+  n: 1 | 2 | 3;
+  entry: SubclassSlot;
+}
+
+/**
+ * Returns the cached subclassing data of `className`, deriving it from the
+ * bundled class skill data on first use. `undefined` for unknown classes
+ * (no skill carries that `classType`).
+ *
+ * Internal: also consumed by debug.ts for the reverse (engine → semantic)
+ * read. Not re-exported from the package index.
+ */
+export function classSubclassData(className: string): ClassSubclassData | undefined {
+  const cached = _classSubclassCache.get(className);
+  if (cached) return cached;
+
+  const lines = classSkillLineOrder(className);
+  if (lines.length === 0) return undefined;
+
+  const data: ClassSubclassData = {
+    fullLines: lines,
+    realLines: lines.filter((line) => line !== 'Class Mastery'),
+    classMasteryIndex: lines.indexOf('Class Mastery') + 1,
+  };
+  _classSubclassCache.set(className, data);
+  return data;
+}
+
+/**
+ * Validates `character.subclasses` against the game's subclassing rules and
+ * the bundled class skill data. Throws a descriptive Error on the first
+ * violation. Returns the resolved per-class data plus the swapped slots so
+ * the injection step can translate them without re-deriving anything.
+ *
+ * Slot semantics: slot N is the N-th real class line (alphabetical order,
+ * `Class Mastery` excluded). An entry with `fromClass` = the character's
+ * own class is a base (the original line of that position stays) — its
+ * `skillLine` must match the position; an entry from another class swaps
+ * that line and counts toward the "at most 2 swaps" game rule.
+ */
+function validateSubclasses(character: {
+  class: string;
+  subclasses?: SubclassSlots;
+}): { data: ClassSubclassData; swapped: SwappedSlot[] } | undefined {
+  const subclasses = character.subclasses;
+  if (!subclasses) return undefined;
+
+  const entries: { slot: 'slot1' | 'slot2' | 'slot3'; n: 1 | 2 | 3; entry: SubclassSlot }[] = [];
   for (const n of [1, 2, 3] as const) {
     const slot = `slot${n}` as const;
     const entry = subclasses[slot];
     if (entry) entries.push({ slot, n, entry });
   }
-  if (entries.length === 0) return;
+  if (entries.length === 0) return undefined;
 
-  if (entries.length > 2) {
+  const data = classSubclassData(character.class);
+  if (!data) {
+    throw new Error(
+      `[eso-engine] character.subclasses: unknown character class "${character.class}"`,
+    );
+  }
+
+  const swapped: SwappedSlot[] = [];
+  const usedFromClasses = new Map<string, string>();
+  for (const { slot, n, entry } of entries) {
+    const path = `character.subclasses.${slot}`;
+
+    if (entry.fromClass === character.class) {
+      // Base entry: the original line of this slot position stays.
+      const expectedLine = data.realLines[n - 1];
+      if (entry.skillLine !== expectedLine) {
+        throw new Error(
+          `[eso-engine] ${path}: base entry must keep "${expectedLine}" ` +
+            `(the original line of slot ${n}), got "${entry.skillLine}"`,
+        );
+      }
+      continue;
+    }
+
+    // Swapped entry: a line from another class.
+    const fromData = classSubclassData(entry.fromClass);
+    if (!fromData) {
+      throw new Error(`[eso-engine] ${path}.fromClass: unknown class "${entry.fromClass}"`);
+    }
+    if (entry.skillLine === 'Class Mastery') {
+      throw new Error(`[eso-engine] ${path}.skillLine: "Class Mastery" cannot be subclassed`);
+    }
+    if (!fromData.realLines.includes(entry.skillLine)) {
+      throw new Error(
+        `[eso-engine] ${path}.skillLine: "${entry.skillLine}" does not belong to ${entry.fromClass}`,
+      );
+    }
+    const previousSlot = usedFromClasses.get(entry.fromClass);
+    if (previousSlot) {
+      throw new Error(
+        `[eso-engine] ${path}.fromClass: "${entry.fromClass}" is already used in ${previousSlot} ` +
+          '(each subclass must come from a different class)',
+      );
+    }
+    usedFromClasses.set(entry.fromClass, slot);
+    swapped.push({ slot, n, entry });
+  }
+
+  if (swapped.length > 2) {
     throw new Error(
       '[eso-engine] character.subclasses: at most 2 class skill lines can be subclassed ' +
         '(at least one original class skill line must remain)',
     );
   }
 
-  const ownLines = classSkillLineOrder(character.class);
-  if (ownLines.length === 0) {
-    throw new Error(
-      `[eso-engine] character.subclasses: unknown character class "${character.class}"`,
-    );
-  }
-  // Class Mastery occupies one of the UESP slots 1..3 (slot 1 for Arcanist/Sorcerer,
-  // slot 2 for the other classes) and has no subclass button in the editor.
-  const classMasterySlot = ownLines.indexOf('Class Mastery') + 1;
-  const validSlots = [1, 2, 3].filter((n) => n !== classMasterySlot);
-
-  const usedFromClasses = new Map<string, string>();
-  for (const { slot, n, entry } of entries) {
-    const path = `character.subclasses.${slot}`;
-    if (n === classMasterySlot) {
-      throw new Error(
-        `[eso-engine] ${path}: slot ${n} is Class Mastery for ${character.class} and cannot be ` +
-          `subclassed (valid slots: ${validSlots.join(', ')})`,
-      );
-    }
-    const { fromClass, skillLine } = entry;
-    if (fromClass === character.class) {
-      throw new Error(
-        `[eso-engine] ${path}.fromClass: "${fromClass}" is the character's own class`,
-      );
-    }
-    const fromLines = classSkillLineOrder(fromClass);
-    if (fromLines.length === 0) {
-      throw new Error(`[eso-engine] ${path}.fromClass: unknown class "${fromClass}"`);
-    }
-    if (skillLine === 'Class Mastery') {
-      throw new Error(`[eso-engine] ${path}.skillLine: "Class Mastery" cannot be subclassed`);
-    }
-    if (!fromLines.includes(skillLine)) {
-      throw new Error(
-        `[eso-engine] ${path}.skillLine: "${skillLine}" does not belong to ${fromClass}`,
-      );
-    }
-    const previousSlot = usedFromClasses.get(fromClass);
-    if (previousSlot) {
-      throw new Error(
-        `[eso-engine] ${path}.fromClass: "${fromClass}" is already used in ${previousSlot} ` +
-          '(each subclass must come from a different class)',
-      );
-    }
-    usedFromClasses.set(fromClass, slot);
-  }
+  return { data, swapped };
 }
 
 /**
- * Returns the class skill lines of `className` with the UESP subclass slot each
- * one occupies, in UESP `skilllineindex` order (`Class Mastery` excluded).
+ * Returns the class's three real skill lines with the semantic subclass slot
+ * each one occupies, in alphabetical order (`Class Mastery` excluded).
  *
- * `subclassSlot` is the `slotN` key to use in `BuildInput.character.subclasses`,
- * or `null` when the line has no `SubclassN` field in the UESP data (the
- * alphabetically-last line, index 4 — a UESP editor limitation). Every class has
- * two usable slots; the slot occupied by `Class Mastery` is not subclassable.
+ * Slot N replaces the N-th line of this list in
+ * `BuildInput.character.subclasses`. Every class has exactly three real lines
+ * and every line has a slot (1, 2 or 3) — unlike the UESP editor, where the
+ * alphabetically-last line has no `SubclassN` field and cannot be subclassed
+ * (an upstream limitation the wrapper works around internally).
  *
  * Must be called after `initEsoEngineFromData()`.
  *
@@ -1161,15 +1248,10 @@ function validateSubclasses(character: { class: string; subclasses?: SubclassSlo
  *   Ex: "Sorcerer", "Dragonknight"
  */
 export function listClassSkillLines(className: string): ClassSkillLineInfo[] {
-  const lines = classSkillLineOrder(className);
-  const result: ClassSkillLineInfo[] = [];
-  for (const skillLine of lines) {
-    if (skillLine === 'Class Mastery') continue;
-    const index = lines.indexOf(skillLine) + 1;
-    result.push({
-      skillLine,
-      subclassSlot: index <= 3 ? (index as 1 | 2 | 3) : null,
-    });
-  }
-  return result;
+  const data = classSubclassData(className);
+  if (!data) return [];
+  return data.realLines.map((skillLine, i) => ({
+    skillLine,
+    subclassSlot: (i + 1) as 1 | 2 | 3,
+  }));
 }

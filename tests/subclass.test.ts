@@ -1,12 +1,15 @@
 /**
  * Subclassing (Update 44+) — `BuildInput.character.subclasses`.
  *
- * Slots map 1:1 to the engine's `g_EsoBuildSubclassData` fields
- * (`SubclassN` / `SubclassSkillLineN`) and to the UESP saved-build values.
- * The slot number is the UESP `skilllineindex`: the position of a class skill
- * line in the class's alphabetically sorted line list, **including**
- * `Class Mastery`. Each class therefore has two usable slots (the slot taken by
- * `Class Mastery` cannot be subclassed) — see `listClassSkillLines()`.
+ * Slots are semantic: slot N is the N-th real class skill line in
+ * alphabetical order, EXCLUDING `Class Mastery`. An entry whose `fromClass`
+ * is the character's own class is a base (the original line of that position
+ * stays); an entry from another class swaps that line. The wrapper
+ * translates each swapped slot to the UESP engine field of the replaced
+ * line — the alphabetically-last line (UESP index 4, which has no
+ * `SubclassN` field upstream) rides the never-filled Class Mastery field
+ * ("dead field"; the engine only compares line names in
+ * IsEsoSkillSubclassed).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -15,6 +18,8 @@ import {
   initEsoEngineFromData,
   listClassSkillLines,
   type BuildInput,
+  type SubclassSlot,
+  type SubclassSlots,
 } from '../src/lib/eso-engine';
 import { loadInitData } from '../src/lib/eso-engine/game-data';
 
@@ -22,19 +27,26 @@ beforeAll(() => {
   initEsoEngineFromData({ initData: loadInitData() });
 });
 
-const DRAGONKNIGHT: BuildInput['character'] = {
-  race: 'Dark Elf',
-  class: 'Dragonknight',
-  level: 50,
-  attributes: { health: 0, magicka: 0, stamina: 64 },
-};
+const ALL_CLASSES = [
+  'Arcanist',
+  'Dragonknight',
+  'Necromancer',
+  'Nightblade',
+  'Sorcerer',
+  'Templar',
+  'Warden',
+] as const;
 
-const TEMPLAR: BuildInput['character'] = {
-  race: 'High Elf',
-  class: 'Templar',
-  level: 50,
-  attributes: { health: 0, magicka: 64, stamina: 0 },
-};
+function character(className: string): BuildInput['character'] {
+  return {
+    race: 'Dark Elf',
+    class: className,
+    level: 50,
+    attributes: { health: 0, magicka: 0, stamina: 64 },
+  };
+}
+
+const DRAGONKNIGHT: BuildInput['character'] = character('Dragonknight');
 
 const EMPTY_SUBCLASS_DATA = {
   Subclass1: '',
@@ -49,43 +61,123 @@ function subclassData(): Record<string, string> {
   return (globalThis as any).g_EsoBuildSubclassData as Record<string, string>;
 }
 
+/** Engine data expected when exactly one slot (routed to `field`) is swapped. */
+function expectedEngineData(field: number, entry: SubclassSlot) {
+  return {
+    ...EMPTY_SUBCLASS_DATA,
+    [`Subclass${field}`]: entry.fromClass,
+    [`SubclassSkillLine${field}`]: entry.skillLine,
+  };
+}
+
+/**
+ * Semantic slot → UESP engine field per class, verified against the vendored
+ * data (docs/research/uesp/skills/subclassing.md). Index N-1 = slot N; the
+ * third entry is the dead Class Mastery field of that class.
+ */
+const EXPECTED_FIELDS: Record<string, [number, number, number]> = {
+  //                          slot1 slot2 slot3(dead)
+  Arcanist: [2, 3, 1], // Curative Runeforms, Herald of the Tome, Soldier of Apocrypha
+  Dragonknight: [1, 3, 2], // Ardent Flame, Draconic Power, Earthen Heart
+  Necromancer: [1, 3, 2], // Bone Tyrant, Grave Lord, Living Death
+  Nightblade: [1, 3, 2], // Assassination, Shadow, Siphoning
+  Sorcerer: [2, 3, 1], // Daedric Summoning, Dark Magic, Storm Calling
+  Templar: [1, 3, 2], // Aedric Spear, Dawn's Wrath, Restoring Light
+  Warden: [1, 3, 2], // Animal Companions, Green Balance, Winter's Embrace
+};
+
+/** An incoming line no test class owns (except Sorcerer, which uses SORCERER_INCOMING). */
+const INCOMING: SubclassSlot = { fromClass: 'Sorcerer', skillLine: 'Dark Magic' };
+const SORCERER_INCOMING: SubclassSlot = { fromClass: 'Nightblade', skillLine: 'Siphoning' };
+
+function incomingFor(className: string): SubclassSlot {
+  return className === 'Sorcerer' ? SORCERER_INCOMING : INCOMING;
+}
+
+/** Builds a subclasses object with exactly one slot filled. */
+function singleSlot(n: 1 | 2 | 3, entry: SubclassSlot): SubclassSlots {
+  const subclasses: SubclassSlots = {};
+  subclasses[`slot${n}`] = entry;
+  return subclasses;
+}
+
+describe('subclass translation (semantic slot → UESP field)', () => {
+  for (const className of ALL_CLASSES) {
+    it(`injects each of ${className}'s 3 semantic slots into the expected UESP field`, () => {
+      const incoming = incomingFor(className);
+      const fields = EXPECTED_FIELDS[className];
+      for (const n of [1, 2, 3] as const) {
+        calculateBuild({
+          character: { ...character(className), subclasses: singleSlot(n, incoming) },
+        });
+        expect(subclassData()).toEqual(expectedEngineData(fields[n - 1], incoming));
+      }
+    });
+  }
+});
+
 describe('subclass injection', () => {
-  it('injects slot1 and slot3 into g_EsoBuildSubclassData (DK: 2 lines from other classes)', () => {
+  it('injects two swapped slots (DK: Ardent Flame → field 1, Draconic Power → field 3)', () => {
     calculateBuild({
       character: {
         ...DRAGONKNIGHT,
         subclasses: {
           slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' },
-          slot3: { fromClass: 'Nightblade', skillLine: 'Shadow' },
+          slot2: { fromClass: 'Nightblade', skillLine: 'Shadow' },
         },
       },
     });
 
     expect(subclassData()).toEqual({
-      Subclass1: 'Sorcerer',
-      SubclassSkillLine1: 'Dark Magic',
-      Subclass2: '',
-      SubclassSkillLine2: '',
+      ...expectedEngineData(1, { fromClass: 'Sorcerer', skillLine: 'Dark Magic' }),
       Subclass3: 'Nightblade',
       SubclassSkillLine3: 'Shadow',
     });
   });
 
-  it('injects a single slot (Templar slot1 = Arcanist/Herald of the Tome)', () => {
+  it('accepts the canonical full form: explicit base entries leave the engine fields empty', () => {
     calculateBuild({
       character: {
-        ...TEMPLAR,
+        ...DRAGONKNIGHT,
         subclasses: {
-          slot1: { fromClass: 'Arcanist', skillLine: 'Herald of the Tome' },
+          slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' },
+          slot2: { fromClass: 'Dragonknight', skillLine: 'Draconic Power' },
+          slot3: { fromClass: 'Dragonknight', skillLine: 'Earthen Heart' },
         },
       },
     });
 
-    expect(subclassData()).toEqual({
-      ...EMPTY_SUBCLASS_DATA,
-      Subclass1: 'Arcanist',
-      SubclassSkillLine1: 'Herald of the Tome',
+    expect(subclassData()).toEqual(expectedEngineData(1, INCOMING));
+  });
+
+  it('treats the terse form (null or omitted base slots) identically to explicit bases', () => {
+    calculateBuild({
+      character: {
+        ...DRAGONKNIGHT,
+        subclasses: {
+          slot1: INCOMING,
+          slot2: null,
+          slot3: null,
+        },
+      },
     });
+
+    expect(subclassData()).toEqual(expectedEngineData(1, INCOMING));
+  });
+
+  it('treats an all-base explicit form as a clean build (no engine fields set)', () => {
+    calculateBuild({
+      character: {
+        ...DRAGONKNIGHT,
+        subclasses: {
+          slot1: { fromClass: 'Dragonknight', skillLine: 'Ardent Flame' },
+          slot2: { fromClass: 'Dragonknight', skillLine: 'Draconic Power' },
+          slot3: { fromClass: 'Dragonknight', skillLine: 'Earthen Heart' },
+        },
+      },
+    });
+
+    expect(subclassData()).toEqual(EMPTY_SUBCLASS_DATA);
   });
 
   it('clears subclass data between calls (no state bleed)', () => {
@@ -106,13 +198,32 @@ describe('subclass injection', () => {
     ).not.toThrow();
     expect(subclassData()).toEqual(EMPTY_SUBCLASS_DATA);
   });
+
+  it('builds the third real line through the dead field without changing stats', () => {
+    const without = calculateBuild({ character: DRAGONKNIGHT }).stats;
+    const withThirdLine = calculateBuild({
+      character: {
+        ...DRAGONKNIGHT,
+        subclasses: { slot3: { fromClass: 'Nightblade', skillLine: 'Siphoning' } },
+      },
+    }).stats;
+
+    // The engine fields only tag line names for the (cost-only)
+    // IsEsoSkillSubclassed check — no stat reads them.
+    expect(withThirdLine).toEqual(without);
+    // DK full order: Ardent Flame (1), Class Mastery (2), Draconic Power (3),
+    // Earthen Heart (4) → slot3 rides the dead Class Mastery field 2.
+    expect(subclassData()).toEqual(
+      expectedEngineData(2, { fromClass: 'Nightblade', skillLine: 'Siphoning' }),
+    );
+  });
 });
 
 describe('subclass validation', () => {
   const build = (subclasses: NonNullable<BuildInput['character']['subclasses']>) =>
     calculateBuild({ character: { ...DRAGONKNIGHT, subclasses } }).stats;
 
-  it('rejects more than 2 subclassed slots', () => {
+  it('rejects more than 2 swapped slots', () => {
     expect(
       () =>
         calculateBuild({
@@ -120,44 +231,23 @@ describe('subclass validation', () => {
             ...DRAGONKNIGHT,
             subclasses: {
               slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' },
-              slot3: { fromClass: 'Nightblade', skillLine: 'Shadow' },
-              slot2: { fromClass: 'Templar', skillLine: "Dawn's Wrath" },
+              slot2: { fromClass: 'Nightblade', skillLine: 'Shadow' },
+              slot3: { fromClass: 'Templar', skillLine: "Dawn's Wrath" },
             },
           },
         }).stats,
     ).toThrow(/at most 2/i);
   });
 
-  it('rejects the slot occupied by Class Mastery (DK slot2)', () => {
-    expect(() => build({ slot2: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' } })).toThrow(
-      /slot 2.*Class Mastery|Class Mastery.*slot 2/i,
-    );
-  });
-
-  it('rejects the slot occupied by Class Mastery (Sorcerer slot1)', () => {
-    expect(
-      () =>
-        calculateBuild({
-          character: {
-            race: 'High Elf',
-            class: 'Sorcerer',
-            level: 50,
-            attributes: { health: 0, magicka: 64, stamina: 0 },
-            subclasses: { slot1: { fromClass: 'Templar', skillLine: "Dawn's Wrath" } },
-          },
-        }).stats,
-    ).toThrow(/slot 1.*Class Mastery|Class Mastery.*slot 1/i);
-  });
-
-  it('rejects fromClass equal to the character class', () => {
+  it('rejects a base entry whose skillLine does not match the slot position', () => {
     expect(() =>
-      build({ slot1: { fromClass: 'Dragonknight', skillLine: 'Ardent Flame' } }),
-    ).toThrow(/own class/i);
+      build({ slot1: { fromClass: 'Dragonknight', skillLine: 'Draconic Power' } }),
+    ).toThrow(/base entry must keep "Ardent Flame"/i);
   });
 
   it('rejects an unknown fromClass', () => {
     expect(() => build({ slot1: { fromClass: 'Wizard', skillLine: 'Fire Magic' } })).toThrow(
-      /unknown class|not a class/i,
+      /unknown class/i,
     );
   });
 
@@ -186,7 +276,7 @@ describe('subclass validation', () => {
     expect(() =>
       build({
         slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' },
-        slot3: { fromClass: 'Sorcerer', skillLine: 'Storm Calling' },
+        slot2: { fromClass: 'Sorcerer', skillLine: 'Storm Calling' },
       }),
     ).toThrow(/already used|duplicate/i);
   });
@@ -201,40 +291,30 @@ describe('subclass validation', () => {
             subclasses: { slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' } },
           },
         }).stats,
-    ).toThrow(/class/i);
+    ).toThrow(/unknown character class/i);
   });
 });
 
 describe('listClassSkillLines', () => {
-  it('returns the class lines in UESP skilllineindex order with their subclass slot', () => {
+  it('returns the three real lines with semantic slots 1–3', () => {
     expect(listClassSkillLines('Dragonknight')).toEqual([
       { skillLine: 'Ardent Flame', subclassSlot: 1 },
-      { skillLine: 'Draconic Power', subclassSlot: 3 },
-      { skillLine: 'Earthen Heart', subclassSlot: null },
+      { skillLine: 'Draconic Power', subclassSlot: 2 },
+      { skillLine: 'Earthen Heart', subclassSlot: 3 },
     ]);
     expect(listClassSkillLines('Sorcerer')).toEqual([
-      { skillLine: 'Daedric Summoning', subclassSlot: 2 },
-      { skillLine: 'Dark Magic', subclassSlot: 3 },
-      { skillLine: 'Storm Calling', subclassSlot: null },
+      { skillLine: 'Daedric Summoning', subclassSlot: 1 },
+      { skillLine: 'Dark Magic', subclassSlot: 2 },
+      { skillLine: 'Storm Calling', subclassSlot: 3 },
     ]);
   });
 
-  it('every class has three lines: two usable slots (1–3) and one line without a slot', () => {
-    for (const className of [
-      'Arcanist',
-      'Dragonknight',
-      'Necromancer',
-      'Nightblade',
-      'Sorcerer',
-      'Templar',
-      'Warden',
-    ]) {
+  it('every class has exactly three real lines with slots 1, 2, 3', () => {
+    for (const className of ALL_CLASSES) {
       const lines = listClassSkillLines(className);
       expect(lines).toHaveLength(3);
-      const slots = lines.map((l) => l.subclassSlot).filter((s): s is 1 | 2 | 3 => s !== null);
-      expect(slots).toHaveLength(2);
-      expect(new Set(slots).size).toBe(2);
-      for (const slot of slots) expect([1, 2, 3]).toContain(slot);
+      expect(lines.map((l) => l.subclassSlot)).toEqual([1, 2, 3]);
+      expect(lines.map((l) => l.skillLine)).not.toContain('Class Mastery');
     }
   });
 
@@ -250,22 +330,44 @@ describe('listClassSkillLines', () => {
 });
 
 describe('debugBuild subclass info', () => {
-  it('exposes the injected subclasses', () => {
+  it('returns the full three-slot picture (swapped slot + explicit bases)', () => {
     const info = debugBuild({
       character: {
         ...DRAGONKNIGHT,
         subclasses: {
-          slot3: { fromClass: 'Nightblade', skillLine: 'Shadow' },
+          slot1: null,
+          slot2: { fromClass: 'Nightblade', skillLine: 'Shadow' },
+          slot3: null,
         },
       },
     });
     expect(info.subclasses).toEqual({
-      slot3: { fromClass: 'Nightblade', skillLine: 'Shadow' },
+      slot1: { fromClass: 'Dragonknight', skillLine: 'Ardent Flame' },
+      slot2: { fromClass: 'Nightblade', skillLine: 'Shadow' },
+      slot3: { fromClass: 'Dragonknight', skillLine: 'Earthen Heart' },
     });
   });
 
-  it('exposes an empty object when no subclass is set', () => {
+  it('reads a swapped third slot back from the dead Class Mastery field', () => {
+    const info = debugBuild({
+      character: {
+        ...DRAGONKNIGHT,
+        subclasses: { slot3: { fromClass: 'Nightblade', skillLine: 'Siphoning' } },
+      },
+    });
+    expect(info.subclasses).toEqual({
+      slot1: { fromClass: 'Dragonknight', skillLine: 'Ardent Flame' },
+      slot2: { fromClass: 'Dragonknight', skillLine: 'Draconic Power' },
+      slot3: { fromClass: 'Nightblade', skillLine: 'Siphoning' },
+    });
+  });
+
+  it('returns the all-base picture when no subclass is set', () => {
     const info = debugBuild({ character: DRAGONKNIGHT });
-    expect(info.subclasses).toEqual({});
+    expect(info.subclasses).toEqual({
+      slot1: { fromClass: 'Dragonknight', skillLine: 'Ardent Flame' },
+      slot2: { fromClass: 'Dragonknight', skillLine: 'Draconic Power' },
+      slot3: { fromClass: 'Dragonknight', skillLine: 'Earthen Heart' },
+    });
   });
 });
