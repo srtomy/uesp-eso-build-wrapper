@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** `calculateBuild()` now returns a `BuildCalculationResult` envelope `{ stats, setToggles }` — the computed stats live on `result.stats` (with `raw` inside) instead of the top-level return; the `CalculatedBuild` type was replaced by `BuildCalculationResult`.
 - **BREAKING:** requires Node.js >= 26 (Lithium LTS); `engines`, CI workflows, test matrix and EN/PT docs moved from Node 24 to Node 26.
 
+## [0.12.0-canary.1] — 2027-01-01
+
+### Changed
+- **BREAKING:** subclassing matches the game — semantic slots and the Class Mastery system (#137) (1d89e14)
+
 ## [0.11.0] — 2026-12-30
 
 ### Added
@@ -162,6 +167,7 @@ ESO update 51 support, previously validated as the `0.8.0-canary.1` pre-release.
 - Golden build-fixture test suite (`build-fixtures.test.ts`)
 - Zero runtime dependencies
 
+[0.12.0-canary.1]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.11.0...v0.12.0-canary.1
 [0.11.0]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/srtomy/uesp-eso-build-wrapper/compare/v0.8.0...v0.9.0
