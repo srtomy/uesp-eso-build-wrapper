@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   calculateBuild,
   initEsoEngineFromData,
+  listClassMasteryPassives,
   listClassPassives,
   listRacialPassives,
   resetEngine,
@@ -64,6 +65,11 @@ describe('README "A complete build" example', () => {
         attributes: { health: 0, magicka: 64, stamina: 0 },
         mundusStone: 'The Thief',
         championPoints: 160,
+        classMastery: {
+          passives: listClassMasteryPassives('Sorcerer')
+            .slice(0, 2)
+            .map((p) => p.abilityId),
+        },
       },
       items: {
         Head: {

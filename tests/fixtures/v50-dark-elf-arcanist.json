@@ -16,7 +16,10 @@
       "stamina": 64
     },
     "mundusStone": "The Thief",
-    "championPoints": 160
+    "championPoints": 160,
+    "classMastery": {
+      "passives": [263316, 263410]
+    }
   },
   "items": {
     "Head": {
@@ -1856,9 +1859,7 @@
     185036,
     185058,
     185186,
-    185243,
-    263316,
-    263410
+    185243
   ],
   "autoPassives": true,
   "toggledSetBonuses": [

@@ -384,6 +384,28 @@ export interface ClassSkillLineInfo {
   subclassSlot: 1 | 2 | 3;
 }
 
+/**
+ * The character's Class Mastery picks (Update 44+) — a system parallel to
+ * subclassing, declared via `BuildInput.character.classMastery`.
+ *
+ * Game rules enforced by the wrapper: Class Mastery **requires no
+ * subclassing** — declaring it alongside any swapped slot in
+ * `character.subclasses` is rejected (with any content, even no picks); the
+ * picks are declared here only (a Class Mastery passive id in
+ * `passiveSkills` is a contract error); and at most **2 of the class's 5**
+ * Class Mastery passives can be picked. The level-50 prerequisite on the
+ * three class lines is always satisfied in a build editor (CP160) and is not
+ * validated.
+ */
+export interface ClassMasteryChoice {
+  /**
+   * Ability IDs of the chosen Class Mastery passives — at most 2, without
+   * repetition, all from the character's own class. See
+   * `listClassMasteryPassives(class)` for the five options.
+   */
+  passives: number[];
+}
+
 // ---------------------------------------------------------------------------
 // Input for the calculateBuild() function
 // ---------------------------------------------------------------------------
@@ -436,6 +458,13 @@ export interface BuildInput {
      * and `listClassSkillLines()` for the line of each slot.
      */
     subclasses?: SubclassSlots;
+    /**
+     * Class Mastery picks (Update 44+): at most 2 of the class's 5 Class
+     * Mastery passives. Mutually exclusive with any swapped subclass slot
+     * (game rule: Class Mastery requires "Not using the Subclassing system").
+     * See {@link ClassMasteryChoice} and `listClassMasteryPassives(class)`.
+     */
+    classMastery?: ClassMasteryChoice;
   };
   /**
    * Equipped items. Pass a `UespItemApiData` payload per slot.

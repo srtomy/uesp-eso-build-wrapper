@@ -16,6 +16,7 @@ import {
   calculateBuild,
   debugBuild,
   initEsoEngineFromData,
+  listClassMasteryPassives,
   listClassSkillLines,
   type BuildInput,
   type SubclassSlot,
@@ -326,6 +327,123 @@ describe('listClassSkillLines', () => {
     for (const group of ['Weapon', 'Armor', 'World', 'Guild', 'Alliance War', 'Racial', 'Craft']) {
       expect(listClassSkillLines(group)).toEqual([]);
     }
+  });
+});
+
+describe('classMastery validation', () => {
+  // DK fixtures verified against the vendored data
+  // (docs/research/uesp/skills/subclassing.md): Inexorable Descent, Booming Voice.
+  const DK_MASTERY = [238232, 240268];
+
+  const masteryIds = (className: string) =>
+    listClassMasteryPassives(className).map((p) => p.abilityId);
+
+  it('rejects classMastery alongside a swapped subclass slot (any content)', () => {
+    const withSubclass: BuildInput['character'] = {
+      ...DRAGONKNIGHT,
+      subclasses: { slot1: { fromClass: 'Sorcerer', skillLine: 'Dark Magic' } },
+    };
+    expect(
+      () =>
+        calculateBuild({
+          character: { ...withSubclass, classMastery: { passives: DK_MASTERY } },
+        }).stats,
+    ).toThrow(/requires no subclassing/i);
+    // Even with no picks at all — declaring the system conflicts.
+    expect(
+      () =>
+        calculateBuild({ character: { ...withSubclass, classMastery: { passives: [] } } }).stats,
+    ).toThrow(/requires no subclassing/i);
+  });
+
+  it('accepts classMastery with an all-base subclasses object (clean build)', () => {
+    expect(
+      () =>
+        calculateBuild({
+          character: {
+            ...DRAGONKNIGHT,
+            subclasses: {
+              slot1: { fromClass: 'Dragonknight', skillLine: 'Ardent Flame' },
+              slot2: { fromClass: 'Dragonknight', skillLine: 'Draconic Power' },
+              slot3: { fromClass: 'Dragonknight', skillLine: 'Earthen Heart' },
+            },
+            classMastery: { passives: DK_MASTERY },
+          },
+        }).stats,
+    ).not.toThrow();
+  });
+
+  it('rejects more than 2 picks', () => {
+    const ids = masteryIds('Dragonknight');
+    expect(ids.length).toBeGreaterThanOrEqual(3);
+    expect(
+      () =>
+        calculateBuild({
+          character: { ...DRAGONKNIGHT, classMastery: { passives: ids.slice(0, 3) } },
+        }).stats,
+    ).toThrow(/at most 2/i);
+  });
+
+  it('rejects a pick that is not a Class Mastery passive of the class', () => {
+    expect(
+      () =>
+        calculateBuild({
+          character: { ...DRAGONKNIGHT, classMastery: { passives: [12345] } },
+        }).stats,
+    ).toThrow(/is not a Dragonknight Class Mastery passive/i);
+    // Another class's Class Mastery passive is not valid either.
+    const sorcererPick = masteryIds('Sorcerer')[0];
+    expect(
+      () =>
+        calculateBuild({
+          character: { ...DRAGONKNIGHT, classMastery: { passives: [sorcererPick] } },
+        }).stats,
+    ).toThrow(/is not a Dragonknight Class Mastery passive/i);
+  });
+
+  it('rejects a duplicate pick', () => {
+    expect(
+      () =>
+        calculateBuild({
+          character: {
+            ...DRAGONKNIGHT,
+            classMastery: { passives: [DK_MASTERY[0], DK_MASTERY[0]] },
+          },
+        }).stats,
+    ).toThrow(/more than once/i);
+  });
+
+  it('rejects a Class Mastery passive id declared in passiveSkills (contract)', () => {
+    expect(
+      () => calculateBuild({ character: DRAGONKNIGHT, passiveSkills: [DK_MASTERY[0]] }).stats,
+    ).toThrow(/declare Class Mastery picks in character\.classMastery/i);
+  });
+
+  it('applies a direct-effect pick on a clean build (injected through the passive path)', () => {
+    // Nightblade 263605 "Above and Beyond": Increases your Critical Damage
+    // and Healing by 25% — verified against the engine (relative to the same
+    // build without the pick).
+    const nightblade = character('Nightblade');
+    const without = calculateBuild({ character: nightblade }).stats;
+    const withPick = calculateBuild({
+      character: { ...nightblade, classMastery: { passives: [263605] } },
+    }).stats;
+    expect(withPick.SpellCritDamage).toBe(without.SpellCritDamage + 0.25);
+    expect(withPick.WeaponCritDamage).toBe(without.WeaponCritDamage + 0.25);
+  });
+});
+
+describe('listClassMasteryPassives', () => {
+  it('returns the 5 Class Mastery passives of each class', () => {
+    for (const className of ALL_CLASSES) {
+      const passives = listClassMasteryPassives(className);
+      expect(passives).toHaveLength(5);
+      expect(passives.every((p) => p.skillLine === 'Class Mastery')).toBe(true);
+    }
+  });
+
+  it('returns an empty list for an unknown class', () => {
+    expect(listClassMasteryPassives('Adventurer')).toEqual([]);
   });
 });
 
